@@ -146,6 +146,19 @@ config ANDROID_BPF_UNAME_COMPAT
 	  Pedestrian's Android 16 build turns this off; it is the suspected
 	  cause of a boot-logo hang on Android 16 ROMs. Say N for those.
 
+config FEATHER_FASTBOOT_RECOVERY
+	bool "Start the boot image's recovery when booted with twrpfastboot=1"
+	default y
+	help
+	  The OnePlus 9/9 Pro have no recovery partition: the recovery is the
+	  boot image's ramdisk, and init starts Android instead whenever the
+	  bootloader passes androidboot.force_normal_boot=1 -- which it does
+	  for "fastboot boot" too. When the command line also carries
+	  twrpfastboot=1 (the boot image's own cmdline, as recovery images for
+	  these phones set it), blank androidboot.force_normal_boot=1 out of
+	  /proc/cmdline so a stock recovery init starts the recovery. Without
+	  twrpfastboot=1 nothing changes.
+
 config LOCALVERSION_AUTO
 	bool "Automatically append version information to the version string"
 	default y

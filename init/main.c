@@ -378,6 +378,35 @@ static inline void smp_prepare_cpus(unsigned int maxcpus) { }
  * parsing is performed in place, and we should allow a component to
  * store reference of name/value for future reference.
  */
+#ifdef CONFIG_FEATHER_FASTBOOT_RECOVERY
+/* Whole-word match of @word in the space-separated @cmdline. */
+static char * __init feather_cmdline_find(char *cmdline, const char *word)
+{
+	size_t n = strlen(word);
+	char *p = cmdline;
+
+	while ((p = strstr(p, word))) {
+		if ((p == cmdline || p[-1] == ' ') && (p[n] == ' ' || p[n] == '\0'))
+			return p;
+		p += n;
+	}
+	return NULL;
+}
+
+/* See FEATHER_FASTBOOT_RECOVERY in init/Kconfig. */
+static void __init feather_fastboot_recovery(char *cmdline)
+{
+	static const char normal[] __initconst = "androidboot.force_normal_boot=1";
+	char *p;
+
+	if (!feather_cmdline_find(cmdline, "twrpfastboot=1"))
+		return;
+	while ((p = feather_cmdline_find(cmdline, normal)))
+		memset(p, ' ', strlen(normal));
+	pr_info("feather: twrpfastboot=1, starting the boot image's recovery\n");
+}
+#endif
+
 static void __init setup_command_line(char *command_line)
 {
 	size_t len = strlen(boot_command_line) + 1;
@@ -396,6 +425,9 @@ static void __init setup_command_line(char *command_line)
 
 	strcpy(saved_command_line, boot_command_line);
 	strcpy(static_command_line, command_line);
+#ifdef CONFIG_FEATHER_FASTBOOT_RECOVERY
+	feather_fastboot_recovery(saved_command_line);
+#endif
 }
 
 /*
