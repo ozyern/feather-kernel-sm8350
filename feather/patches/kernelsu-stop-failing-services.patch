@@ -1,0 +1,34 @@
+diff --git a/kernel/runtime/ksud_integration.c b/kernel/runtime/ksud_integration.c
+index bfe7cbf5..97e010c4 100644
+--- a/kernel/runtime/ksud_integration.c
++++ b/kernel/runtime/ksud_integration.c
+@@ -73,6 +73,29 @@ static const char KERNEL_SU_RC[] =
+     "	exec u:r:" KERNEL_SU_DOMAIN ":s0 root -- " KSUD_PATH " boot-completed\n"
+     "\n"
+ 
++    /*
++     * These vendor services need 5.4 only interfaces. init would start them
++     * again every 5 seconds forever, so stop each one once it has failed.
++     */
++    "on property:init.svc.vendor.qrtr-ns=restarting\n"
++    "	stop vendor.qrtr-ns\n"
++    "\n"
++    "on property:init.svc.vendor.ss_ramdump=restarting\n"
++    "	stop vendor.ss_ramdump\n"
++    "\n"
++    "on property:init.svc.feature_enabler_client=restarting\n"
++    "	stop feature_enabler_client\n"
++    "\n"
++    "on property:init.svc.vendor.msm_irqbalance=restarting\n"
++    "	stop vendor.msm_irqbalance\n"
++    "\n"
++    "on property:init.svc.oplusHmbirdBpfManager=restarting\n"
++    "	stop oplusHmbirdBpfManager\n"
++    "\n"
++    "on property:init.svc.vendor.dataqti=restarting\n"
++    "	stop vendor.dataqti\n"
++    "\n"
++
+     "\n";
+ // clang-format on
+ 
