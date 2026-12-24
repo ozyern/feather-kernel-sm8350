@@ -404,7 +404,6 @@ static ssize_t nfc_write(struct file *filp, const char __user *buf,
 {
 	struct nqx_dev *nqx_dev = filp->private_data;
 	char *tmp;
-	char wakeup_cmd[1] = { 0 };
 	int ret = 0;
 	int retrycount = 0;
 
@@ -417,14 +416,13 @@ static ssize_t nfc_write(struct file *filp, const char __user *buf,
 	if (IS_ERR(tmp))
 		return PTR_ERR(tmp);
 
+	/* The chip refuses the first transfer while it wakes up from standby. */
 	while (++retrycount < 6) {
-		ret = i2c_master_send(nqx_dev->client, wakeup_cmd, 1);
-		if (ret >= 0)
+		ret = i2c_master_send(nqx_dev->client, tmp, count);
+		if (ret == (int)count)
 			break;
-		usleep_range(5000, 5100);
+		usleep_range(1000, 1100);
 	}
-
-	ret = i2c_master_send(nqx_dev->client, tmp, count);
 	if (ret != (int)count) {
 		dev_err(&nqx_dev->client->dev, "%s: failed to write %d\n",
 			__func__, ret);
