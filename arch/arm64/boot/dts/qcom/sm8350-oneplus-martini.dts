@@ -499,6 +499,15 @@
 		ranges;
 		phandle = <0xf8>;
 
+		/* Heap of the audio process, handed over to the ADSP at run time. */
+		adsp_heap: adsp-heap {
+			compatible = "shared-dma-pool";
+			alloc-ranges = <0x00 0x00 0x00 0xffffffff>;
+			reusable;
+			alignment = <0x00 0x400000>;
+			size = <0x00 0xc00000>;
+		};
+
 		memory@80000000 {
 			reg = <0x00 0x80000000 0x00 0x600000>;
 			no-map;
@@ -2182,6 +2191,8 @@
 					qcom,glink-channels = "fastrpcglink-apps-dsp";
 					label = "adsp";
 					qcom,non-secure-domain;
+					memory-region = <&adsp_heap>;
+					qcom,vmids = <0x16 0x25>; /* LPASS, ADSP_HEAP */
 					#address-cells = <0x01>;
 					#size-cells = <0x00>;
 

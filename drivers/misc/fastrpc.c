@@ -2191,11 +2191,8 @@ static const struct file_operations fastrpc_fops = {
  * ========================================================================= */
 #define MARTINI_FASTRPC_MAX_DOMAINS 8
 static struct fastrpc_channel_ctx *martini_fastrpc_cctx[MARTINI_FASTRPC_MAX_DOMAINS];
-static DEFINE_MUTEX(martini_sdsp_lock);
-static struct fastrpc_channel_ctx *martini_sdsp;
-static bool martini_sdsp_route;
-module_param(martini_sdsp_route, bool, 0600);
-MODULE_PARM_DESC(martini_sdsp_route, "Route new legacy GETINFO requests for domain 2 to SDSP");
+/* Protects martini_fastrpc_cctx. */
+static DEFINE_MUTEX(martini_cctx_lock);
 
 struct qti_remote_buf {
 	u64 pv;
@@ -2478,21 +2475,17 @@ static long adsprpc_compat_ioctl(struct file *file, unsigned int cmd,
 			return -EFAULT;
 
 		guard(mutex)(&fl->mutex);
-		if (req_cid == SDSP_DOMAIN_ID && READ_ONCE(martini_sdsp_route)) {
-			/* Pin the SDSP channel before disconnect can remove it. */
-			guard(mutex)(&martini_sdsp_lock);
-			if (!martini_sdsp)
-				return -ENODEV;
-			new_cctx = martini_sdsp;
-			if (new_cctx != fl->cctx)
-				fastrpc_channel_ctx_get(new_cctx);
-		} else if (req_cid < MARTINI_FASTRPC_MAX_DOMAINS) {
+		if (req_cid < MARTINI_FASTRPC_MAX_DOMAINS && req_cid != fl->cctx->domain_id) {
+			/* Pin the channel before a disconnect can remove it. */
+			guard(mutex)(&martini_cctx_lock);
 			new_cctx = martini_fastrpc_cctx[req_cid];
-			if (new_cctx && new_cctx != fl->cctx)
-				fastrpc_channel_ctx_get(new_cctx);
+			/* Daemons retry until their DSP is up, never use another one. */
+			if (!new_cctx)
+				return -ENOTCONN;
+			fastrpc_channel_ctx_get(new_cctx);
 		}
 
-		if (new_cctx && new_cctx != fl->cctx) {
+		if (new_cctx) {
 			struct fastrpc_channel_ctx *old_cctx = fl->cctx;
 			struct fastrpc_session_ctx *new_sctx;
 			unsigned long flags;
@@ -2932,8 +2925,6 @@ static int fastrpc_device_register(struct device *dev, struct fastrpc_channel_ct
 			cctx->fdevice = fdev;
 
 		if (!is_secured) {
-			if (cctx->domain_id >= 0 && cctx->domain_id < MARTINI_FASTRPC_MAX_DOMAINS)
-				martini_fastrpc_cctx[cctx->domain_id] = cctx;
 			if (!strcmp(domain, "adsp")) {
 				fastrpc_register_legacy_dev(dev, cctx, "adsprpc-smd", false);
 				fastrpc_register_legacy_dev(dev, cctx, "adsprpc-smd-secure", true);
@@ -3028,6 +3019,19 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
 	secure_dsp = !(of_property_read_bool(rdev->of_node, "qcom,non-secure-domain"));
 	data->secure = secure_dsp;
 
+	/* The device nodes can be opened as soon as they are registered. */
+	kref_init(&data->refcount);
+
+	dev_set_drvdata(&rpdev->dev, data);
+	rdev->dma_mask = &data->dma_mask;
+	dma_set_mask_and_coherent(rdev, DMA_BIT_MASK(32));
+	INIT_LIST_HEAD(&data->users);
+	INIT_LIST_HEAD(&data->invoke_interrupted_mmaps);
+	spin_lock_init(&data->lock);
+	idr_init(&data->ctx_idr);
+	data->domain_id = domain_id;
+	data->rpdev = rpdev;
+
 	switch (domain_id) {
 	case ADSP_DOMAIN_ID:
 	case MDSP_DOMAIN_ID:
@@ -3055,27 +3059,13 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
 		goto err_free_data;
 	}
 
-	kref_init(&data->refcount);
-
-	dev_set_drvdata(&rpdev->dev, data);
-	rdev->dma_mask = &data->dma_mask;
-	dma_set_mask_and_coherent(rdev, DMA_BIT_MASK(32));
-	INIT_LIST_HEAD(&data->users);
-	INIT_LIST_HEAD(&data->invoke_interrupted_mmaps);
-	spin_lock_init(&data->lock);
-	idr_init(&data->ctx_idr);
-	data->domain_id = domain_id;
-	data->rpdev = rpdev;
-
 	err = of_platform_populate(rdev->of_node, NULL, NULL, rdev);
 	if (err)
 		goto err_deregister_fdev;
 
-	/* SDSP becomes routable only after its context banks are populated. */
-	if (domain_id == SDSP_DOMAIN_ID && data->fdevice) {
-		guard(mutex)(&martini_sdsp_lock);
-		martini_sdsp = data;
-	}
+	/* A domain becomes routable only after its context banks are populated. */
+	scoped_guard(mutex, &martini_cctx_lock)
+		martini_fastrpc_cctx[domain_id] = data;
 
 	return 0;
 
@@ -3109,10 +3099,9 @@ static void fastrpc_rpmsg_remove(struct rpmsg_device *rpdev)
 	struct fastrpc_user *user;
 	unsigned long flags;
 
-	if (cctx->domain_id == SDSP_DOMAIN_ID) {
-		guard(mutex)(&martini_sdsp_lock);
-		if (martini_sdsp == cctx)
-			martini_sdsp = NULL;
+	scoped_guard(mutex, &martini_cctx_lock) {
+		if (martini_fastrpc_cctx[cctx->domain_id] == cctx)
+			martini_fastrpc_cctx[cctx->domain_id] = NULL;
 	}
 
 	/* No invocations past this point */
