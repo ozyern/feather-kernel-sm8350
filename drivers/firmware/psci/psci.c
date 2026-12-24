@@ -568,6 +568,13 @@ static void __init psci_init_system_reset2(void)
 
 	if (ret != PSCI_RET_NOT_SUPPORTED)
 		psci_system_reset2_supported = true;
+
+	/*
+	 * A cold reset clears the memory and with it the pstore log of a crash.
+	 * Can be changed with reboot=panic_cold.
+	 */
+	if (psci_system_reset2_supported && of_machine_is_compatible("qcom,sm8350"))
+		panic_reboot_mode = REBOOT_WARM;
 }
 
 static void __init psci_init_system_off2(void)
