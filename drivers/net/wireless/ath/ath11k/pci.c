@@ -1044,6 +1044,20 @@ static int ath11k_pci_setup_wake_irq(struct pci_dev *pdev)
 	return ret;
 }
 
+/* Android mounts the partition with the WLAN image after the kernel starts. */
+static bool ath11k_pci_firmware_pending(struct pci_dev *pdev)
+{
+	const struct firmware *fw;
+
+	if (!of_machine_is_compatible("oplus,sm8350"))
+		return false;
+	if (request_firmware_direct(&fw, "ath11k/WCN6855/hw1.1/amss.bin", &pdev->dev))
+		return true;
+
+	release_firmware(fw);
+	return false;
+}
+
 static int ath11k_pci_probe(struct pci_dev *pdev,
 			    const struct pci_device_id *pci_dev)
 {
@@ -1052,6 +1066,9 @@ static int ath11k_pci_probe(struct pci_dev *pdev,
 	u32 soc_hw_version_major, soc_hw_version_minor;
 	int ret;
 	u32 sub_version;
+
+	if (ath11k_pci_firmware_pending(pdev))
+		return -EPROBE_DEFER;
 
 	ret = ath11k_pci_setup_wake_irq(pdev);
 	if (ret == -EPROBE_DEFER)

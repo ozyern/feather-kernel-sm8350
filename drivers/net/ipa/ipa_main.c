@@ -783,6 +783,23 @@ out_self:
  * the GSI layer and signals it has finished by sending an SMP2P interrupt
  * to the AP; this triggers the start if IPA setup.
  */
+/* Android mounts the partition with the IPA image after the kernel starts. */
+static bool ipa_firmware_pending(struct device *dev)
+{
+	const char *path = IPA_FW_PATH_DEFAULT;
+	const struct firmware *fw;
+
+	if (!of_machine_is_compatible("oplus,sm8350"))
+		return false;
+
+	of_property_read_string(dev->of_node, "firmware-name", &path);
+	if (request_firmware_direct(&fw, path, dev))
+		return true;
+
+	release_firmware(fw);
+	return false;
+}
+
 static int ipa_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -811,6 +828,8 @@ static int ipa_probe(struct platform_device *pdev)
 	if (loader == IPA_LOADER_INVALID)
 		return -EINVAL;
 	if (loader == IPA_LOADER_DEFER)
+		return -EPROBE_DEFER;
+	if (loader == IPA_LOADER_SELF && ipa_firmware_pending(dev))
 		return -EPROBE_DEFER;
 
 	/* The IPA interrupt might not be ready when we're probed, so this

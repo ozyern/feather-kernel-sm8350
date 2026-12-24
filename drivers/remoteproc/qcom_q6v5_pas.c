@@ -686,10 +686,10 @@ static void martini_modem_start(struct work_struct *work)
 	const struct firmware *fw;
 	int ret;
 
-	/* Android mounts modem_a read-only after the kernel starts. */
+	/* Android mounts the firmware partition after the kernel starts. */
 	ret = request_firmware_direct(&fw, pas->rproc->firmware, &pas->rproc->dev);
 	if (ret == -ENOENT && time_before(jiffies, pas->modem_start_deadline)) {
-		schedule_delayed_work(&pas->modem_start_work, msecs_to_jiffies(1000));
+		schedule_delayed_work(&pas->modem_start_work, msecs_to_jiffies(500));
 		return;
 	}
 	if (!ret) {
@@ -697,7 +697,7 @@ static void martini_modem_start(struct work_struct *work)
 		release_firmware(fw);
 	}
 	if (ret)
-		dev_err(pas->dev, "Martini modem start failed: %d\n", ret);
+		dev_err(pas->dev, "%s start failed: %d\n", pas->info_name, ret);
 }
 
 static int qcom_pas_probe(struct platform_device *pdev)
@@ -707,6 +707,7 @@ static int qcom_pas_probe(struct platform_device *pdev)
 	struct rproc *rproc;
 	const char *fw_name, *dtb_fw_name = NULL;
 	const struct rproc_ops *ops = &qcom_pas_ops;
+	bool late_start;
 	int ret;
 
 	desc = of_device_get_match_data(&pdev->dev);
@@ -744,6 +745,10 @@ static int qcom_pas_probe(struct platform_device *pdev)
 	/* Martini's init starts SLPI after sensor supplies and persist are ready. */
 	if (of_machine_is_compatible("oplus,sm8350") &&
 	    of_device_is_compatible(pdev->dev.of_node, "qcom,sm8350-slpi-pas"))
+		rproc->auto_boot = false;
+	/* ADSP and CDSP images are on a partition that is mounted later. */
+	late_start = rproc->auto_boot && of_machine_is_compatible("oplus,sm8350");
+	if (late_start)
 		rproc->auto_boot = false;
 	rproc_coredump_set_elf_info(rproc, ELFCLASS32, EM_NONE);
 
@@ -816,6 +821,9 @@ static int qcom_pas_probe(struct platform_device *pdev)
 	    of_device_is_compatible(pdev->dev.of_node, "qcom,sm8350-mpss-pas")) {
 		pas->modem_start_deadline = jiffies + msecs_to_jiffies(35000);
 		schedule_delayed_work(&pas->modem_start_work, msecs_to_jiffies(8000));
+	} else if (late_start) {
+		pas->modem_start_deadline = jiffies + msecs_to_jiffies(35000);
+		schedule_delayed_work(&pas->modem_start_work, msecs_to_jiffies(2000));
 	}
 
 	return 0;
