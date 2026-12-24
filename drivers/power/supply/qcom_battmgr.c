@@ -4,6 +4,7 @@
  * Copyright (c) 2022, Linaro Ltd
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
+#include <linux/delay.h>
 #include <linux/auxiliary_bus.h>
 #include <linux/module.h>
 #include "../../base/base.h"
@@ -94,6 +95,11 @@ enum qcom_battmgr_variant {
 
 #define BATTMGR_USB_PROPERTY_GET	0x32
 #define BATTMGR_USB_PROPERTY_SET	0x33
+/* Stock name BATT_CHG_EN, the same number has another meaning upstream. */
+#define OPLUS_BATT_CHG_EN		24
+/* Stock name USB_CHG_EN, zero suspends the USB input. */
+#define OPLUS_USB_CHG_EN		13
+
 #define USB_ONLINE			0
 #define USB_VOLT_NOW			1
 #define USB_VOLT_MAX			2
@@ -377,6 +383,10 @@ struct qcom_battmgr {
 	/* The board reads the pack with its own gauge, not through the ADSP. */
 	bool ext_gauge;
 	struct power_supply *gauge_psy;
+	struct delayed_work limit_work;
+	int set_fcc;
+	int set_vcell;
+	int set_icl;
 	unsigned int thermal_level;
 	struct class_compat *martini_chg_class;
 	struct kobject *martini_virtual_charger;
@@ -2108,6 +2118,142 @@ static void qcom_battmgr_callback(const void *data, size_t len, void *priv)
 		qcom_battmgr_sm8350_callback(battmgr, data, len);
 }
 
+/*
+ * The ADSP runs the charger, the limits come from the application processor.
+ * Temperature zones follow the stock LE2123 device tree, in 0.1 C, mA into the
+ * pack and mV per cell, the pack has two in series. Charging is stopped without
+ * a gauge reading.
+ */
+static const struct {
+	int temp;
+	int fcc;
+	int vcell;
+} oplus_charge_zones[] = {
+	{   0,    0,    0 },
+	{  50,  400, 4400 },
+	{ 120,  900, 4400 },
+	{ 430, 1500, 4400 },
+	{ 450, 1000, 4400 },
+	{ 500,  500, 4100 },
+};
+
+static const int oplus_icl_steps[] = { 500, 900, 1200, 1500, 1750, 2000 };
+
+#define OPLUS_VBUS_MIN_UV	4500000
+
+/* Raise the input limit in steps while the adapter holds its voltage. */
+static int oplus_battmgr_raise_input(struct qcom_battmgr *battmgr, int max)
+{
+	int i, ret, done = 0;
+
+	for (i = 0; i < ARRAY_SIZE(oplus_icl_steps) && oplus_icl_steps[i] <= max; i++) {
+		ret = qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_SET,
+						    USB_INPUT_CURR_LIMIT,
+						    oplus_icl_steps[i] * 1000);
+		if (ret)
+			return ret;
+		msleep(90);
+		ret = qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET,
+						    USB_VOLT_NOW, 0);
+		if (ret)
+			return ret;
+		if (battmgr->usb.voltage_now < OPLUS_VBUS_MIN_UV && i) {
+			ret = qcom_battmgr_request_property(battmgr,
+							    BATTMGR_USB_PROPERTY_SET,
+							    USB_INPUT_CURR_LIMIT, done * 1000);
+			return ret ?: done;
+		}
+		done = oplus_icl_steps[i];
+	}
+
+	return done;
+}
+
+static int oplus_battmgr_update_limits(struct qcom_battmgr *battmgr)
+{
+	union power_supply_propval temp = {};
+	int i, ret, fcc = 0, vcell = 0, icl = 0;
+	unsigned int type;
+
+	if (!martini_battmgr_ext_gauge_property(battmgr, POWER_SUPPLY_PROP_TEMP, &temp)) {
+		for (i = 0; i < ARRAY_SIZE(oplus_charge_zones); i++) {
+			if (temp.intval < oplus_charge_zones[i].temp) {
+				fcc = oplus_charge_zones[i].fcc;
+				vcell = oplus_charge_zones[i].vcell;
+				break;
+			}
+		}
+	}
+
+	guard(mutex)(&battmgr->lock);
+	if (!READ_ONCE(battmgr->service_up))
+		return 0;
+	ret = qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET,
+					    USB_ONLINE, 0);
+	if (ret)
+		return ret;
+	if (!battmgr->usb.online) {
+		battmgr->set_fcc = -1;
+		battmgr->set_icl = -1;
+		return 0;
+	}
+
+	if (fcc != battmgr->set_fcc || vcell != battmgr->set_vcell) {
+		if (fcc) {
+			ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_SET,
+							    BATT_VOLT_MAX,
+							    MARTINI_BATTERY_CELLS * vcell * 1000);
+			ret = ret ?: qcom_battmgr_request_property(battmgr,
+								   BATTMGR_BAT_PROPERTY_SET,
+								   BATT_CHG_CTRL_LIM, fcc * 1000);
+		}
+		ret = ret ?: qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_SET,
+							   OPLUS_BATT_CHG_EN, !!fcc);
+		/* The input stays on without charging, it still runs the phone. */
+		ret = ret ?: qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_SET,
+							   OPLUS_USB_CHG_EN, 1);
+		if (ret)
+			return ret;
+		battmgr->set_fcc = fcc;
+		battmgr->set_vcell = vcell;
+		dev_info(battmgr->dev, "charging limits: %d mA, %d mV per cell at %d\n",
+			 fcc, vcell, temp.intval);
+	}
+
+	ret = qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET,
+					    USB_ADAP_TYPE, 0);
+	if (ret)
+		return ret;
+	/* A plain USB port keeps the limit negotiated by the firmware. */
+	type = martini_battmgr_usb_type(battmgr->usb.adapter_type);
+	if (type == POWER_SUPPLY_USB_TYPE_DCP || type == POWER_SUPPLY_USB_TYPE_PD)
+		icl = 2000;
+	else if (type == POWER_SUPPLY_USB_TYPE_CDP)
+		icl = 1500;
+	if (icl && icl != battmgr->set_icl) {
+		ret = oplus_battmgr_raise_input(battmgr, icl);
+		if (ret < 0)
+			return ret;
+		battmgr->set_icl = icl;
+		dev_info(battmgr->dev, "adapter type %u, input limit %d mA\n",
+			 battmgr->usb.adapter_type, ret);
+	}
+
+	return 0;
+}
+
+static void oplus_battmgr_limit_worker(struct work_struct *work)
+{
+	struct qcom_battmgr *battmgr = container_of(to_delayed_work(work),
+						    struct qcom_battmgr, limit_work);
+	int ret = oplus_battmgr_update_limits(battmgr);
+
+	if (ret)
+		dev_warn_ratelimited(battmgr->dev, "charging limits: %d\n", ret);
+	queue_delayed_work(system_freezable_power_efficient_wq, &battmgr->limit_work,
+			   10 * HZ);
+}
+
 static void martini_battmgr_snapshot_worker(struct work_struct *work)
 {
 	struct qcom_battmgr *battmgr = container_of(to_delayed_work(work),
@@ -2270,6 +2416,12 @@ static void qcom_battmgr_enable_worker(struct work_struct *work)
 		dev_err(battmgr->dev, "failed to request power notifications\n");
 	if (battmgr->martini)
 		queue_delayed_work(system_freezable_wq, &battmgr->martini_snapshot, 3 * HZ);
+	if (battmgr->ext_gauge) {
+		battmgr->set_fcc = -1;
+		battmgr->set_icl = -1;
+		mod_delayed_work(system_freezable_power_efficient_wq, &battmgr->limit_work,
+				 3 * HZ);
+	}
 }
 
 static void qcom_battmgr_pdr_notify(void *priv, int state)
@@ -2710,6 +2862,11 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
 		INIT_WORK(&battmgr->martini_vooc_status_work, martini_vooc_status_worker);
 		ret = devm_add_action_or_reset(dev, martini_battmgr_stop_vooc_status,
 					       &battmgr->martini_vooc_status_work);
+		if (ret)
+			return ret;
+		INIT_DELAYED_WORK(&battmgr->limit_work, oplus_battmgr_limit_worker);
+		ret = devm_add_action_or_reset(dev, martini_battmgr_stop_snapshot,
+					       &battmgr->limit_work);
 		if (ret)
 			return ret;
 		INIT_DELAYED_WORK(&battmgr->martini_snapshot, martini_battmgr_snapshot_worker);
