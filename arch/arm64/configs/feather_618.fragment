@@ -23,3 +23,5 @@ CONFIG_SND_SOC_MSM_AUDIO_CAL=y
 CONFIG_MSM_VIDC_V4L2=y
 # One device without a driver would keep every bus and rail at its maximum.
 CONFIG_FW_DEVLINK_SYNC_STATE_TIMEOUT=y
+# The sensor DSP withholds events until it knows that Android is awake.
+CONFIG_QCOM_SMP2P_SLEEPSTATE=y

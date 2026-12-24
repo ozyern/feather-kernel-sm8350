@@ -163,6 +163,28 @@
 	status = "okay";
 };
 
+/* Awake state for the sensor DSP, and its line to wake this side. */
+&{/smp2p-slpi} {
+	sleepstate_out: sleepstate-out {
+		qcom,entry-name = "sleepstate";
+		#qcom,smem-state-cells = <1>;
+	};
+
+	sleepstate_in: sleepstate-in {
+		qcom,entry-name = "sleepstate_see";
+		interrupt-controller;
+		#interrupt-cells = <2>;
+	};
+};
+
+/ {
+	smp2p-sleepstate {
+		compatible = "qcom,smp2p-sleepstate";
+		qcom,smem-states = <&sleepstate_out 0>;
+		interrupts-extended = <&sleepstate_in 0 0>;
+	};
+};
+
 /* The application processor reads the gauge here, the ADSP runs the charger. */
 &{/soc@0/geniqup@9c0000/i2c@988000} {
 	clock-frequency = <100000>;
@@ -179,6 +201,7 @@
 };
 
 #include "sm8350-oneplus-lemonadep-camera.dtsi"
+
 
 /* Analog headsets only come through the USB-C port. */
 &{/audio-codec} {
