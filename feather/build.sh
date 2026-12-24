@@ -10,6 +10,12 @@ BOARDS=(lemonadep martini)
 DTS="$K/arch/arm64/boot/dts/qcom"
 TABLE="$K/arch/arm64/kernel/sm8350-dtb-table.inc"
 
+# KernelSU is a submodule, so changes to it are kept as patches here.
+for p in "$K"/feather/patches/kernelsu-*.patch; do
+	patch -d "$K/KernelSU" -p1 -N --dry-run -s < "$p" > /dev/null 2>&1 || continue
+	patch -d "$K/KernelSU" -p1 -N -s < "$p"
+done
+
 dtbs=()
 for b in "${BOARDS[@]}"; do
 	(cd "$DTS" && cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp "sm8350-oneplus-$b.dts") |
