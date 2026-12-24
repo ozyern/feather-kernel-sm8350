@@ -5,6 +5,7 @@
  * The supply is registered with an unknown type on purpose. It is the data
  * source of the main battery supply and not a second battery for userspace.
  */
+#include <linux/delay.h>
 #include <linux/i2c.h>
 #include <linux/jiffies.h>
 #include <linux/minmax.h>
@@ -31,6 +32,20 @@ struct bq28z610 {
 	int temp, cell_mv, rm, fcc, ma, cycles, soc;
 };
 
+/* The first transfers only wake a sleeping gauge up and are not answered. */
+static int bq28z610_read(struct bq28z610 *bq, u8 reg)
+{
+	int ret, i;
+
+	for (i = 0; i < 5; i++) {
+		ret = i2c_smbus_read_word_data(bq->client, reg);
+		if (ret >= 0)
+			break;
+		usleep_range(2000, 4000);
+	}
+	return ret;
+}
+
 static int bq28z610_update(struct bq28z610 *bq)
 {
 	static const u8 regs[] = {
@@ -44,7 +59,7 @@ static int bq28z610_update(struct bq28z610 *bq)
 		return 0;
 
 	for (i = 0; i < ARRAY_SIZE(regs); i++) {
-		val[i] = i2c_smbus_read_word_data(bq->client, regs[i]);
+		val[i] = bq28z610_read(bq, regs[i]);
 		if (val[i] < 0)
 			return val[i];
 	}
@@ -142,8 +157,8 @@ static int bq28z610_probe(struct i2c_client *client)
 
 	scoped_guard(mutex, &bq->lock)
 		ret = bq28z610_update(bq);
-	if (ret && ret != -ENODATA)
-		return dev_err_probe(dev, ret, "gauge does not answer\n");
+	if (ret)
+		dev_warn(dev, "gauge does not answer yet: %d\n", ret);
 
 	cfg.drv_data = bq;
 	cfg.fwnode = dev_fwnode(dev);
@@ -151,6 +166,8 @@ static int bq28z610_probe(struct i2c_client *client)
 	if (IS_ERR(psy))
 		return dev_err_probe(dev, PTR_ERR(psy), "failed to register the supply\n");
 
+	if (ret)
+		return 0;
 	dev_info(dev, "%d%%, %d mV per cell, %d mA, %d.%d C, %d of %d mAh, %d cycles\n",
 		 bq->soc, bq->cell_mv, bq->ma, bq->temp / 10, abs(bq->temp % 10),
 		 bq->rm, bq->fcc, bq->cycles);
