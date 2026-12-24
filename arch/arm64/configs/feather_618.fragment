@@ -47,3 +47,9 @@ CONFIG_QCOM_ICC_BWMON=y
 
 # The ROM turns huge pages on for every app, which costs over 1 GB
 # CONFIG_TRANSPARENT_HUGEPAGE is not set
+
+# Restart with a log instead of freezing: a driver that hangs in suspend or
+# resume, or a CPU that is stuck with interrupts off
+CONFIG_DPM_WATCHDOG=y
+CONFIG_DPM_WATCHDOG_ENABLED=y
+CONFIG_BOOTPARAM_HARDLOCKUP_PANIC=y
