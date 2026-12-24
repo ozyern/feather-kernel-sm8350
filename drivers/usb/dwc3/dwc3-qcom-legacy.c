@@ -18,6 +18,8 @@
 #include <linux/platform_device.h>
 #include <linux/phy/phy.h>
 #include <linux/pm_wakeup.h>
+#include <linux/power_supply.h>
+#include <linux/workqueue.h>
 #include <linux/usb/of.h>
 #include <linux/reset.h>
 #include <linux/iopoll.h>
@@ -86,6 +88,12 @@ struct dwc3_qcom {
 	struct notifier_block	vbus_nb;
 	struct notifier_block	host_nb;
 
+	/* cable state from the charger, for boards without extcon */
+	struct notifier_block	psy_nb;
+	struct work_struct	psy_work;
+	bool			vbus_seen;
+	bool			vbus_lost;
+
 	enum usb_dr_mode	mode;
 	bool			is_suspended;
 	bool			pm_suspended;
@@ -152,6 +160,58 @@ static int dwc3_qcom_host_notifier(struct notifier_block *nb,
 	/* disable vbus override in host mode */
 	dwc3_qcom_vbus_override_enable(qcom, !event);
 	qcom->mode = event ? USB_DR_MODE_HOST : USB_DR_MODE_PERIPHERAL;
+
+	return NOTIFY_DONE;
+}
+
+/*
+ * With the VBUS override always on, the controller does not notice that the
+ * cable was pulled: no disconnect event, and the gadget wakeup source keeps
+ * the system awake. Follow the charger's USB state instead. Only drop the
+ * override after a real online -> offline change, so that a charger driver
+ * that is late or absent cannot disable USB.
+ */
+static void dwc3_qcom_psy_work(struct work_struct *work)
+{
+	struct dwc3_qcom *qcom = container_of(work, struct dwc3_qcom, psy_work);
+	union power_supply_propval val;
+	struct power_supply *psy;
+	int ret;
+
+	if (qcom->mode == USB_DR_MODE_HOST)
+		return;
+
+	psy = power_supply_get_by_name("usb");
+	if (!psy)
+		return;
+	ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_ONLINE, &val);
+	power_supply_put(psy);
+	if (ret)
+		return;
+
+	if (val.intval) {
+		qcom->vbus_seen = true;
+		if (!qcom->vbus_lost)
+			return;
+		qcom->vbus_lost = false;
+	} else {
+		if (!qcom->vbus_seen || qcom->vbus_lost)
+			return;
+		qcom->vbus_lost = true;
+	}
+	dwc3_qcom_vbus_override_enable(qcom, !qcom->vbus_lost);
+	dev_info(qcom->dev, "USB cable %s\n", qcom->vbus_lost ? "removed" : "connected");
+}
+
+static int dwc3_qcom_psy_notifier(struct notifier_block *nb,
+				  unsigned long event, void *ptr)
+{
+	struct dwc3_qcom *qcom = container_of(nb, struct dwc3_qcom, psy_nb);
+	struct power_supply *psy = ptr;
+
+	/* Clocks are off during system sleep, the freezable queue waits. */
+	if (event == PSY_EVENT_PROP_CHANGED && !strcmp(psy->desc->name, "usb"))
+		queue_work(system_freezable_wq, &qcom->psy_work);
 
 	return NOTIFY_DONE;
 }
@@ -507,7 +567,7 @@ static int dwc3_qcom_resume(struct dwc3_qcom *qcom, bool wakeup)
 	 * The Martini peripheral needs it restored after QSCRATCH state loss.
 	 */
 	if (of_machine_is_compatible("oplus,sm8350") &&
-	    !qcom->edev && qcom->mode != USB_DR_MODE_HOST &&
+	    !qcom->edev && !qcom->vbus_lost && qcom->mode != USB_DR_MODE_HOST &&
 	    !dwc3_qcom_is_host(qcom)) {
 		u32 hs = readl(qcom->qscratch_base + QSCRATCH_HS_PHY_CTRL);
 		u32 ss = readl(qcom->qscratch_base + QSCRATCH_SS_PHY_CTRL);
@@ -529,6 +589,10 @@ static int dwc3_qcom_resume(struct dwc3_qcom *qcom, bool wakeup)
 	}
 
 	qcom->is_suspended = false;
+
+	/* The cable may have changed during sleep. */
+	if (qcom->psy_nb.notifier_call)
+		queue_work(system_freezable_wq, &qcom->psy_work);
 
 	return 0;
 }
@@ -890,6 +954,13 @@ static int dwc3_qcom_probe(struct platform_device *pdev)
 	pm_runtime_enable(dev);
 	pm_runtime_forbid(dev);
 
+	if (!qcom->edev && of_machine_is_compatible("oplus,sm8350")) {
+		INIT_WORK(&qcom->psy_work, dwc3_qcom_psy_work);
+		qcom->psy_nb.notifier_call = dwc3_qcom_psy_notifier;
+		if (power_supply_reg_notifier(&qcom->psy_nb))
+			qcom->psy_nb.notifier_call = NULL;
+	}
+
 	return 0;
 
 interconnect_exit:
@@ -913,6 +984,11 @@ static void dwc3_qcom_remove(struct platform_device *pdev)
 	struct dwc3_qcom *qcom = platform_get_drvdata(pdev);
 	struct device *dev = &pdev->dev;
 	int i;
+
+	if (qcom->psy_nb.notifier_call) {
+		power_supply_unreg_notifier(&qcom->psy_nb);
+		cancel_work_sync(&qcom->psy_work);
+	}
 
 	of_platform_depopulate(&pdev->dev);
 	platform_device_put(qcom->dwc3);
