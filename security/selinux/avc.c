@@ -34,8 +34,12 @@
 #define CREATE_TRACE_POINTS
 #include <trace/events/avc.h>
 
-#define AVC_CACHE_SLOTS			512
-#define AVC_DEF_CACHE_THRESHOLD		512
+/*
+ * Android policy has thousands of live subject/object pairs. With 512 entries
+ * the cache thrashes, and every miss walks the whole policy again.
+ */
+#define AVC_CACHE_SLOTS			2048
+#define AVC_DEF_CACHE_THRESHOLD		8192
 #define AVC_CACHE_RECLAIM		16
 
 #ifdef CONFIG_SECURITY_SELINUX_AVC_STATS
