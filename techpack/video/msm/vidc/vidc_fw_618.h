@@ -4,8 +4,26 @@
 #include <linux/soc/qcom/mdt_loader.h>
 #include "vidc_power_618.h"
 
+/* The repackaged file if there is one, otherwise the one in the stock ROM. */
+static int vidc_request_firmware(struct device *dev, const struct firmware **fw,
+				 char *name, size_t len)
+{
+	const char *prop;
+
+	if (!of_property_read_string(dev->of_node, "firmware-name", &prop)) {
+		strscpy(name, prop, len);
+		if (!firmware_request_nowarn(fw, name, dev))
+			return 0;
+	}
+	if (of_property_read_string(dev->of_node, "vidc,firmware-name", &prop))
+		return -ENOENT;
+	snprintf(name, len, "%s.mbn", prop);
+	return request_firmware(fw, name, dev);
+}
+
 static void *vidc_load_firmware(struct platform_device *pdev)
 {
+	char name[64];
 	const struct firmware *fw;
 	struct qcom_scm_pas_metadata metadata = {};
 	struct device_node *node;
@@ -21,7 +39,7 @@ static void *vidc_load_firmware(struct platform_device *pdev)
 	of_node_put(node);
 	if (ret)
 		return ERR_PTR(ret);
-	ret = request_firmware(&fw, "qcom/oneplus/martini/vpu20_4v.mbn", &pdev->dev);
+	ret = vidc_request_firmware(&pdev->dev, &fw, name, sizeof(name));
 	if (ret)
 		return ERR_PTR(ret);
 	size = qcom_mdt_get_size(fw);
@@ -34,11 +52,11 @@ static void *vidc_load_firmware(struct platform_device *pdev)
 		ret = -ENOMEM;
 		goto release;
 	}
-	ret = qcom_mdt_pas_init(&pdev->dev, fw, "qcom/oneplus/martini/vpu20_4v.mbn",
-		9, region.start, &metadata);
+	ret = qcom_mdt_pas_init(&pdev->dev, fw, name, 9,
+				region.start, &metadata);
 	if (!ret)
 		ret = qcom_mdt_load_no_init(&pdev->dev, fw,
-			"qcom/oneplus/martini/vpu20_4v.mbn", mapping,
+			name, mapping,
 			region.start, resource_size(&region), NULL);
 	memunmap(mapping);
 	if (!ret)
