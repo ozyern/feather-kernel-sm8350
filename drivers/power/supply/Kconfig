@@ -302,9 +302,9 @@ config MANAGER_SBS
 
 config BATTERY_OPLUS_BQ28Z610
 	tristate "OPLUS BQ28Z610 two cell battery gauge"
-	depends on I2C
+	depends on I2C && QCOM_SMEM
 	help
-	  Read-only driver for the BQ28Z610 gauge of OPLUS phones that charge
+	  Driver for the BQ28Z610 gauge of OPLUS phones that charge
 	  through the application processor. The readings are consumed by the
 	  main battery supply.
 

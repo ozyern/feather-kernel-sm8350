@@ -470,6 +470,30 @@ static int qcom_battmgr_request_property(struct qcom_battmgr *battmgr, int opcod
 	return qcom_battmgr_request(battmgr, &request, sizeof(request));
 }
 
+/*
+ * The firmware cannot check a pack whose gauge is wired to this processor.
+ * As in the stock kernel, "authenticate" is set when that gauge answers and
+ * "hmac" when it has passed the challenge of the boot loader.
+ */
+static int martini_battmgr_request_auth(struct qcom_battmgr *battmgr, int property)
+{
+	union power_supply_propval val;
+	int ret;
+
+	lockdep_assert_held(&battmgr->lock);
+	if (!battmgr->ext_gauge)
+		return qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET,
+						     property, 0);
+	if (!battmgr->gauge_psy)
+		return -EAGAIN;
+	ret = power_supply_get_property(battmgr->gauge_psy, POWER_SUPPLY_PROP_AUTHENTIC, &val);
+	if (ret)
+		return ret;
+	battmgr->info.martini_auth = 1;
+	battmgr->info.martini_hmac = val.intval;
+	return 0;
+}
+
 static int qcom_battmgr_update_status(struct qcom_battmgr *battmgr)
 {
 	struct qcom_battmgr_update_request request = {
@@ -2302,8 +2326,8 @@ static void martini_battmgr_snapshot_worker(struct work_struct *work)
 	{
 		int auth_ret, hmac_ret, soh_ret, fcc_ret, design_ret, gauge_ret;
 
-		auth_ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET, MARTINI_BATT_AUTH, 0);
-		hmac_ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET, MARTINI_BATT_HMAC, 0);
+		auth_ret = martini_battmgr_request_auth(battmgr, MARTINI_BATT_AUTH);
+		hmac_ret = martini_battmgr_request_auth(battmgr, MARTINI_BATT_HMAC);
 		soh_ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET, BATT_SOH, 0);
 		fcc_ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET, BATT_CHG_FULL, 0);
 		design_ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET, BATT_CHG_FULL_DESIGN, 0);
@@ -2475,7 +2499,7 @@ static ssize_t martini_battery_health_show(struct device *dev,
 	if (!strcmp(attr->attr.name, "authenticate") || !strcmp(attr->attr.name, "hmac")) {
 		property = !strcmp(attr->attr.name, "authenticate") ?
 			MARTINI_BATT_AUTH : MARTINI_BATT_HMAC;
-		ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET, property, 0);
+		ret = martini_battmgr_request_auth(battmgr, property);
 		if (ret)
 			goto unlock;
 		value = property == MARTINI_BATT_AUTH ?
@@ -2649,8 +2673,7 @@ static int martini_battmgr_hmac_proc_show(struct seq_file *file, void *unused)
 	if (!READ_ONCE(battmgr->service_up))
 		return -EAGAIN;
 	mutex_lock(&battmgr->lock);
-	ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET,
-					    MARTINI_BATT_HMAC, 0);
+	ret = martini_battmgr_request_auth(battmgr, MARTINI_BATT_HMAC);
 	hmac = battmgr->info.martini_hmac;
 	mutex_unlock(&battmgr->lock);
 	if (ret)

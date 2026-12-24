@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Read-only driver for the BQ28Z610 gauge of a two cell series OPLUS pack.
+ * Driver for the BQ28Z610 gauge of a two cell series OPLUS pack.
  *
  * The supply is registered with an unknown type on purpose. It is the data
  * source of the main battery supply and not a second battery for userspace.
@@ -12,6 +12,8 @@
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/power_supply.h>
+#include <linux/soc/qcom/smem.h>
+#include <linux/string.h>
 
 #define BQ_REG_TEMP	0x06
 #define BQ_REG_VOLT	0x08
@@ -21,8 +23,24 @@
 #define BQ_REG_CC	0x2a
 #define BQ_REG_SOC	0x2c
 
+#define BQ_REG_BLOCK	0x3f
+#define BQ_REG_AUTH	0x40
+#define BQ_REG_AUTH_SUM	0x54
+
 #define BQ_CACHE_MS	1000
 #define BQ_CELLS	2
+
+/* The boot loader leaves one challenge for each of the two pack keys. */
+#define SMEM_BOOT_INFO_FOR_APPS	418
+#define BQ_AUTH_LEN	20
+#define BQ_AUTH_KEYS	2
+#define BQ_AUTH_TRIES	3
+
+struct bq_challenge {
+	__le32 result;
+	u8 message[BQ_AUTH_LEN];
+	u8 digest[BQ_AUTH_LEN];
+};
 
 struct bq28z610 {
 	struct i2c_client *client;
@@ -30,6 +48,8 @@ struct bq28z610 {
 	unsigned long updated;
 	bool valid;
 	int temp, cell_mv, rm, fcc, ma, cycles, soc;
+	bool authentic;
+	int auth_tries;
 };
 
 /* The first transfers only wake a sleeping gauge up and are not answered. */
@@ -80,6 +100,75 @@ static int bq28z610_update(struct bq28z610 *bq)
 	return 0;
 }
 
+/* Let the gauge sign the message with the key inside the pack. */
+static int bq28z610_check(struct bq28z610 *bq, const struct bq_challenge *ch)
+{
+	u8 buf[BQ_AUTH_LEN], sum = 0;
+	int ret, i;
+
+	for (i = 0; i < BQ_AUTH_LEN; i++)
+		sum += ch->message[i];
+
+	ret = i2c_smbus_write_byte_data(bq->client, BQ_REG_BLOCK, 0);
+	if (ret < 0)
+		return ret;
+	ret = i2c_smbus_write_i2c_block_data(bq->client, BQ_REG_AUTH, BQ_AUTH_LEN, ch->message);
+	if (ret < 0)
+		return ret;
+	usleep_range(1000, 2000);
+	/* The checksum starts the calculation. */
+	ret = i2c_smbus_write_byte_data(bq->client, BQ_REG_AUTH_SUM, 0xff - sum);
+	if (ret < 0)
+		return ret;
+	msleep(20);
+	ret = i2c_smbus_read_i2c_block_data(bq->client, BQ_REG_AUTH, BQ_AUTH_LEN, buf);
+	if (ret < 0)
+		return ret;
+	if (ret != BQ_AUTH_LEN)
+		return -EIO;
+
+	/* The digest is returned with its last byte first. */
+	for (i = 0; i < BQ_AUTH_LEN; i++)
+		if (buf[BQ_AUTH_LEN - 1 - i] != ch->digest[i])
+			return -EKEYREJECTED;
+	return 0;
+}
+
+static void bq28z610_authenticate(struct bq28z610 *bq)
+{
+	const struct bq_challenge *smem;
+	struct bq_challenge ch;
+	size_t size;
+	int key, ret = 0;
+
+	lockdep_assert_held(&bq->lock);
+	if (bq->authentic || bq->auth_tries >= BQ_AUTH_TRIES)
+		return;
+
+	smem = qcom_smem_get(QCOM_SMEM_HOST_ANY, SMEM_BOOT_INFO_FOR_APPS, &size);
+	if (PTR_ERR_OR_ZERO(smem) == -EPROBE_DEFER)
+		return;
+	bq->auth_tries++;
+	if (IS_ERR(smem) || size < BQ_AUTH_KEYS * sizeof(ch)) {
+		dev_warn(&bq->client->dev, "no challenge from the boot loader\n");
+		return;
+	}
+
+	for (key = BQ_AUTH_KEYS - 1; key >= 0; key--) {
+		memcpy(&ch, &smem[key], sizeof(ch));
+		/* An empty slot proves nothing. */
+		if (!memchr_inv(ch.digest, 0, BQ_AUTH_LEN))
+			continue;
+		ret = bq28z610_check(bq, &ch);
+		if (!ret) {
+			bq->authentic = true;
+			dev_info(&bq->client->dev, "pack authenticated with key %d\n", key);
+			return;
+		}
+	}
+	dev_warn(&bq->client->dev, "pack not authenticated: %d\n", ret);
+}
+
 static int bq28z610_get_property(struct power_supply *psy, enum power_supply_property psp,
 				 union power_supply_propval *val)
 {
@@ -114,6 +203,10 @@ static int bq28z610_get_property(struct power_supply *psy, enum power_supply_pro
 	case POWER_SUPPLY_PROP_CAPACITY:
 		val->intval = bq->soc;
 		break;
+	case POWER_SUPPLY_PROP_AUTHENTIC:
+		bq28z610_authenticate(bq);
+		val->intval = bq->authentic;
+		break;
 	default:
 		return -EINVAL;
 	}
@@ -128,6 +221,7 @@ static const enum power_supply_property bq28z610_props[] = {
 	POWER_SUPPLY_PROP_CHARGE_FULL,
 	POWER_SUPPLY_PROP_CYCLE_COUNT,
 	POWER_SUPPLY_PROP_CAPACITY,
+	POWER_SUPPLY_PROP_AUTHENTIC,
 };
 
 static const struct power_supply_desc bq28z610_desc = {
@@ -155,8 +249,11 @@ static int bq28z610_probe(struct i2c_client *client)
 	if (ret)
 		return ret;
 
-	scoped_guard(mutex, &bq->lock)
+	scoped_guard(mutex, &bq->lock) {
 		ret = bq28z610_update(bq);
+		if (!ret)
+			bq28z610_authenticate(bq);
+	}
 	if (ret)
 		dev_warn(dev, "gauge does not answer yet: %d\n", ret);
 
