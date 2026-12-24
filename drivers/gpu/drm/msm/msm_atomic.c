@@ -15,6 +15,7 @@
 #include <linux/of.h>
 #include "msm_kms.h"
 
+#include <drm/oplus_panel.h>
 extern int ams662zs01_set_refresh_120(struct device_node *node, bool enabled);
 extern void dpu_encoder_martini_update_te_for_crtc(struct drm_crtc *crtc, const struct drm_display_mode *mode);
 
@@ -372,6 +373,9 @@ void msm_atomic_commit_tail(struct drm_atomic_state *state)
 					ams662zs01_set_refresh_120(pnode,
 						drm_mode_vrefresh(&new_cs->mode) > 60);
 					of_node_put(pnode);
+				} else {
+					amb670yf01_set_refresh_120(
+						drm_mode_vrefresh(&new_cs->mode) > 60);
 				}
 				dpu_encoder_martini_update_te_for_crtc(crtc, &new_cs->mode);
 			}

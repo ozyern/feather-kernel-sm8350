@@ -12,6 +12,8 @@
 #include "msm_kms.h"
 #include "dsi.h"
 
+#include <drm/oplus_panel.h>
+
 int ams662zs01_set_refresh_120(struct device_node *node, bool enabled);
 
 #define DSI_CLOCK_MASTER	DSI_0
@@ -411,6 +413,8 @@ static void dsi_mgr_bridge_mode_set(struct drm_bridge *bridge,
 		if (panel_node) {
 			ret = ams662zs01_set_refresh_120(panel_node,
 					      drm_mode_vrefresh(adjusted_mode) == 120);
+			if (of_device_is_compatible(panel_node, "samsung,amb670yf01"))
+				ret = amb670yf01_set_refresh_120(drm_mode_vrefresh(adjusted_mode) == 120);
 			of_node_put(panel_node);
 			if (ret)
 				DRM_ERROR("panel refresh command failed: %d\n", ret);

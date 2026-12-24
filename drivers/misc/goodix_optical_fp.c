@@ -26,6 +26,7 @@
 #include <linux/slab.h>
 #include <linux/uaccess.h>
 #include <linux/workqueue.h>
+#include <drm/oplus_panel.h>
 #include <net/netlink.h>
 #include <net/sock.h>
 
@@ -146,9 +147,7 @@ static int g_power_status = 2;
 static void gf_sendnlmsg(u8 cmd);
 static void gf_notify_touch(struct gf_dev *gf_dev, u8 state);
 extern int ams662zs01_set_seed(u32 mode);
-extern int ams662zs01_set_hbm(bool on);
 extern int ams662zs01_set_aod_light_mode(u32 mode);
-extern int ams662zs01_set_power_status(int status);
 
 static bool g_fod_hbm_active;
 
@@ -164,7 +163,7 @@ static void gf_fod_hbm_work(struct work_struct *work)
 	enabled = pressed && READ_ONCE(g_dimlayer_hbm);
 	if (enabled == g_fod_hbm_active)
 		return;
-	ret = ams662zs01_set_hbm(enabled);
+	ret = oplus_panel_set_hbm(enabled);
 	if (ret)
 		return;
 	g_fod_hbm_active = enabled;
@@ -253,7 +252,7 @@ static ssize_t hbm_store(struct kobject *kobj,
 	if (kstrtou32(buf, 0, &val))
 		return -EINVAL;
 	g_hbm_state = val;
-	ams662zs01_set_hbm(val != 0);
+	oplus_panel_set_hbm(val != 0);
 	return count;
 }
 
@@ -317,7 +316,7 @@ static ssize_t power_status_store(struct kobject *kobj,
 	if (kstrtoint(buf, 0, &val) || val < 0 || val > 6)
 		return -EINVAL;
 	g_power_status = val;
-	ams662zs01_set_power_status(val);
+	oplus_panel_set_power_status(val);
 	return count;
 }
 

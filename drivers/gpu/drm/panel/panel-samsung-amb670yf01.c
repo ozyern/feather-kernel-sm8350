@@ -28,6 +28,7 @@
 #include <drm/drm_modes.h>
 #include <drm/drm_panel.h>
 #include <drm/drm_probe_helper.h>
+#include <drm/oplus_panel.h>
 
 #include <video/mipi_display.h>
 #include "martini-ssc-lcd.h"
@@ -139,6 +140,95 @@ static const struct amb670yf01_cmd amb670yf01_on_cmds[] = {
 	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } },
 };
 
+/* The parts of the stock timing switch that depend on the refresh rate. */
+#define AMB670YF01_REFRESH_CMDS(freq, sync, te) \
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } }, \
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x22, 0xb9 } }, \
+	{ 0x39,   0,  3, { 0xb9, 0xa1, 0xb1 } }, \
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x3a, 0xb9 } }, \
+	{ 0x15,   0,  2, { 0xb9, freq } }, \
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x26, 0xb9 } }, \
+	{ 0x39,   0,  3, { 0xb9, 0x00, 0x00 } }, \
+	{ 0x15,   0,  2, { 0xf7, 0x0f } }, \
+	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } }, \
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } }, \
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x24, 0xb9 } }, \
+	{ 0x15,   0,  2, { 0xb9, 0x21 } }, \
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x38, 0xb9 } }, \
+	{ 0x15,   0,  2, { 0xb9, freq } }, \
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x2a, 0xb9 } }, \
+	{ 0x39,   0,  3, { 0xb9, 0x00, 0x00 } }, \
+	{ 0x15,   0,  2, { 0xf7, 0x0f } }, \
+	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } }, \
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } }, \
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x16, 0xf2 } }, \
+	{ 0x39,   0,  3, { 0xf2, 0x1b, 0x50 } }, \
+	{ 0x39,   0,  3, { 0xbd, 0x21, 0x02 } }, \
+	{ 0x15,   0,  2, { 0x60, sync } }, \
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x10, 0xbd } }, \
+	{ 0x15,   0,  2, { 0xbd, te } }, \
+	{ 0x15,   0,  2, { 0xf7, 0x0f } }, \
+	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } }
+
+static const struct amb670yf01_cmd amb670yf01_60hz_cmds[] = {
+	AMB670YF01_REFRESH_CMDS(0x05, 0x01, 0x00),
+};
+
+static const struct amb670yf01_cmd amb670yf01_120hz_cmds[] = {
+	AMB670YF01_REFRESH_CMDS(0x02, 0x00, 0x10),
+};
+
+/* qcom,mdss-dsi-hbm-on-command */
+static const struct amb670yf01_cmd amb670yf01_fod_on_cmds[] = {
+	{ 0x15,   0,  2, { 0x53, 0xe0 } },
+	{ 0x39,   8,  3, { 0x51, 0x0e, 0xff } },
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } },
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x01, 0xbd } },
+	{ 0x15,   0,  2, { 0xbd, 0x02 } },
+	{ 0x39,   0,  4, { 0xb0, 0x02, 0xb9, 0x65 } },
+	{ 0x39,   0,  7, { 0x65, 0x00, 0xac, 0x00, 0xac, 0x00, 0xac } },
+	{ 0x15,   0,  2, { 0xf7, 0x0f } },
+	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } },
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } },
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x0c, 0x63 } },
+	{ 0x15,   0,  2, { 0x63, 0x20 } },
+	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } },
+};
+
+/* qcom,mdss-dsi-hbm-off-command without its fixed brightness */
+static const struct amb670yf01_cmd amb670yf01_fod_off_cmds[] = {
+	{ 0x39,   0,  2, { 0x53, 0x28 } },
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } },
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x0c, 0x63 } },
+	{ 0x15,   0,  2, { 0x63, 0x00 } },
+	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } },
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } },
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x01, 0xbd } },
+	{ 0x15,   0,  2, { 0xbd, 0x02 } },
+	{ 0x39,   0,  4, { 0xb0, 0x02, 0xb9, 0x65 } },
+	{ 0x39,   0,  7, { 0x65, 0x01, 0x5e, 0x01, 0x5e, 0x01, 0x5e } },
+	{ 0x15,   0,  2, { 0xf7, 0x0f } },
+	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } },
+};
+
+static const struct amb670yf01_cmd amb670yf01_lp1_cmds[] = {
+	{ 0x05,   9,  1, { 0x28 } },
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } },
+	{ 0x15,   0,  2, { 0x53, 0x24 } },
+	{ 0x15,   0,  2, { 0x49, 0x01 } },
+	{ 0x39,   9,  3, { 0xf0, 0xa5, 0xa5 } },
+	{ 0x05,   0,  1, { 0x29 } },
+};
+
+static const struct amb670yf01_cmd amb670yf01_nolp_cmds[] = {
+	{ 0x05,   9,  1, { 0x28 } },
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } },
+	{ 0x15,   0,  2, { 0x53, 0x28 } },
+	{ 0x15,   0,  2, { 0x49, 0x02 } },
+	{ 0x39,   9,  3, { 0xf0, 0xa5, 0xa5 } },
+	{ 0x05,   0,  1, { 0x29 } },
+};
+
 static const struct regulator_bulk_data amb670yf01_supplies[] = {
 	{ .supply = "vddio" },
 	{ .supply = "vdd" },
@@ -162,6 +252,9 @@ struct amb670yf01 {
 	bool ready;
 	bool display_on;
 	bool hbm;
+	bool fod_hbm;
+	bool in_aod;
+	bool refresh_120hz;
 };
 
 static inline struct amb670yf01 *to_amb670yf01(struct drm_panel *panel)
@@ -275,12 +368,38 @@ static int amb670yf01_send(struct mipi_dsi_device *dsi, u8 type,
 	return 0;
 }
 
+static int amb670yf01_send_table(struct mipi_dsi_device *dsi,
+				 const struct amb670yf01_cmd *cmds, int count)
+{
+	int i, ret;
+
+	for (i = 0; i < count; i++) {
+		ret = amb670yf01_send(dsi, cmds[i].type, cmds[i].data, cmds[i].len);
+		if (ret)
+			return ret;
+		if (cmds[i].wait_ms)
+			msleep(cmds[i].wait_ms);
+	}
+
+	return 0;
+}
+
+static int amb670yf01_apply_refresh(struct amb670yf01 *ctx)
+{
+	if (ctx->refresh_120hz)
+		return amb670yf01_send_table(ctx->dsi, amb670yf01_120hz_cmds,
+					     ARRAY_SIZE(amb670yf01_120hz_cmds));
+
+	return amb670yf01_send_table(ctx->dsi, amb670yf01_60hz_cmds,
+				     ARRAY_SIZE(amb670yf01_60hz_cmds));
+}
+
 static int amb670yf01_init_panel(struct amb670yf01 *ctx)
 {
 	struct mipi_dsi_device *dsi = ctx->dsi;
 	struct drm_dsc_picture_parameter_set pps;
 	u8 buf[1 + 89];
-	int i, ret;
+	int ret;
 
 	/* The DSI host has computed ctx->dsc by now, see prepare_prev_first. */
 	drm_dsc_pps_payload_pack(&pps, &ctx->dsc);
@@ -290,17 +409,13 @@ static int amb670yf01_init_panel(struct amb670yf01 *ctx)
 	if (ret)
 		return ret;
 
-	for (i = 0; i < ARRAY_SIZE(amb670yf01_on_cmds); i++) {
-		const struct amb670yf01_cmd *cmd = &amb670yf01_on_cmds[i];
+	ret = amb670yf01_send_table(dsi, amb670yf01_on_cmds,
+				    ARRAY_SIZE(amb670yf01_on_cmds));
+	if (ret)
+		return ret;
 
-		ret = amb670yf01_send(dsi, cmd->type, cmd->data, cmd->len);
-		if (ret)
-			return ret;
-		if (cmd->wait_ms)
-			msleep(cmd->wait_ms);
-	}
-
-	return 0;
+	/* The initial sequence selects 60 Hz. */
+	return READ_ONCE(ctx->refresh_120hz) ? amb670yf01_apply_refresh(ctx) : 0;
 }
 
 static int amb670yf01_prepare(struct drm_panel *panel)
@@ -360,6 +475,8 @@ static int amb670yf01_enable(struct drm_panel *panel)
 	ctx->ready = true;
 	ctx->display_on = false;
 	ctx->hbm = false;
+	ctx->fod_hbm = false;
+	ctx->in_aod = false;
 	mutex_unlock(&ctx->lock);
 
 	return 0;
@@ -383,25 +500,47 @@ static int amb670yf01_disable(struct drm_panel *panel)
 	return dsi_ctx.accum_err;
 }
 
-static const struct drm_display_mode amb670yf01_mode_60hz = {
-	.clock = (1080 + 64 + 8 + 48) * (2412 + 2 + 2 + 8) * 60 / 1000,
-	.hdisplay = 1080,
-	.hsync_start = 1080 + 64,
-	.hsync_end = 1080 + 64 + 8,
-	.htotal = 1080 + 64 + 8 + 48,
-	.vdisplay = 2412,
-	.vsync_start = 2412 + 2,
-	.vsync_end = 2412 + 2 + 2,
-	.vtotal = 2412 + 2 + 2 + 8,
-	.width_mm = 70,
-	.height_mm = 156,
-	.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
+static const struct drm_display_mode amb670yf01_modes[] = {
+	{
+		.clock = (1080 + 64 + 8 + 50) * (2412 + 2 + 2 + 8) * 120 / 1000,
+		.hdisplay = 1080,
+		.hsync_start = 1080 + 64,
+		.hsync_end = 1080 + 64 + 8,
+		.htotal = 1080 + 64 + 8 + 50,
+		.vdisplay = 2412,
+		.vsync_start = 2412 + 2,
+		.vsync_end = 2412 + 2 + 2,
+		.vtotal = 2412 + 2 + 2 + 8,
+		.width_mm = 70,
+		.height_mm = 156,
+		.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
+	},
+	{
+		.clock = (1080 + 64 + 8 + 48) * (2412 + 2 + 2 + 8) * 60 / 1000,
+		.hdisplay = 1080,
+		.hsync_start = 1080 + 64,
+		.hsync_end = 1080 + 64 + 8,
+		.htotal = 1080 + 64 + 8 + 48,
+		.vdisplay = 2412,
+		.vsync_start = 2412 + 2,
+		.vsync_end = 2412 + 2 + 2,
+		.vtotal = 2412 + 2 + 2 + 8,
+		.width_mm = 70,
+		.height_mm = 156,
+		.type = DRM_MODE_TYPE_DRIVER,
+	},
 };
 
 static int amb670yf01_get_modes(struct drm_panel *panel,
 				struct drm_connector *connector)
 {
-	return drm_connector_helper_get_modes_fixed(connector, &amb670yf01_mode_60hz);
+	int i, count = 0;
+
+	for (i = 0; i < ARRAY_SIZE(amb670yf01_modes); i++)
+		count += drm_connector_helper_get_modes_fixed(connector,
+							      &amb670yf01_modes[i]);
+
+	return count;
 }
 
 static const struct drm_panel_funcs amb670yf01_panel_funcs = {
@@ -412,32 +551,46 @@ static const struct drm_panel_funcs amb670yf01_panel_funcs = {
 	.get_modes = amb670yf01_get_modes,
 };
 
+static int amb670yf01_write_brightness(struct amb670yf01 *ctx, u16 level)
+{
+	bool hbm = level > AMB670YF01_NORMAL_MAX;
+	int ret;
+
+	if (hbm != ctx->hbm) {
+		u8 ctrl = hbm ? AMB670YF01_CTRL_HBM : AMB670YF01_CTRL_NORMAL;
+
+		ret = mipi_dsi_dcs_write(ctx->dsi, MIPI_DCS_WRITE_CONTROL_DISPLAY,
+					 &ctrl, sizeof(ctrl));
+		if (ret < 0)
+			return ret;
+		ctx->hbm = hbm;
+	}
+
+	ret = mipi_dsi_dcs_set_display_brightness_large(ctx->dsi, level);
+	if (ret)
+		return ret;
+	martini_lcd_brightness_changed(level);
+	return 0;
+}
+
 static int amb670yf01_bl_update_status(struct backlight_device *bl)
 {
 	struct mipi_dsi_device *dsi = bl_get_data(bl);
 	struct amb670yf01 *ctx = mipi_dsi_get_drvdata(dsi);
 	u16 level = backlight_get_brightness(bl);
-	bool hbm = level > AMB670YF01_NORMAL_MAX;
 	int ret = 0;
 
 	mutex_lock(&ctx->lock);
 	if (!ctx->ready || (!level && !ctx->display_on))
 		goto out;
 
-	if (hbm != ctx->hbm) {
-		u8 ctrl = hbm ? AMB670YF01_CTRL_HBM : AMB670YF01_CTRL_NORMAL;
+	/* Fingerprint light and always-on mode own the control register. */
+	if (ctx->display_on && (ctx->fod_hbm || ctx->in_aod))
+		goto out;
 
-		ret = mipi_dsi_dcs_write(dsi, MIPI_DCS_WRITE_CONTROL_DISPLAY,
-					 &ctrl, sizeof(ctrl));
-		if (ret < 0)
-			goto out;
-		ctx->hbm = hbm;
-	}
-
-	ret = mipi_dsi_dcs_set_display_brightness_large(dsi, level);
+	ret = amb670yf01_write_brightness(ctx, level);
 	if (ret)
 		goto out;
-	martini_lcd_brightness_changed(level);
 
 	/* The vendor kernel turns the panel on after the first brightness. */
 	if (!ctx->display_on) {
@@ -450,12 +603,135 @@ static int amb670yf01_bl_update_status(struct backlight_device *bl)
 	}
 out:
 	mutex_unlock(&ctx->lock);
-	return ret < 0 ? ret : 0;
+	return ret;
 }
 
 static const struct backlight_ops amb670yf01_bl_ops = {
 	.update_status = amb670yf01_bl_update_status,
 };
+
+/* Returns the panel with a reference held on its device. */
+static struct amb670yf01 *amb670yf01_get(void)
+{
+	struct mipi_dsi_device *dsi;
+	struct device_node *np;
+	struct amb670yf01 *ctx;
+
+	np = of_find_compatible_node(NULL, NULL, "samsung,amb670yf01");
+	if (!np)
+		return NULL;
+	dsi = of_find_mipi_dsi_device_by_node(np);
+	of_node_put(np);
+	if (!dsi)
+		return NULL;
+	ctx = mipi_dsi_get_drvdata(dsi);
+	if (!ctx)
+		put_device(&dsi->dev);
+	return ctx;
+}
+
+static int amb670yf01_restore_brightness(struct amb670yf01 *ctx)
+{
+	/* The tables leave the control register at its normal value. */
+	ctx->hbm = false;
+	return amb670yf01_write_brightness(ctx,
+			backlight_get_brightness(ctx->panel.backlight));
+}
+
+int amb670yf01_set_refresh_120(bool enabled)
+{
+	struct amb670yf01 *ctx = amb670yf01_get();
+	int ret = 0;
+
+	if (!ctx)
+		return -ENODEV;
+
+	mutex_lock(&ctx->lock);
+	if (ctx->refresh_120hz != enabled) {
+		ctx->refresh_120hz = enabled;
+		if (ctx->ready && !ctx->in_aod)
+			ret = amb670yf01_apply_refresh(ctx);
+	}
+	mutex_unlock(&ctx->lock);
+	put_device(&ctx->dsi->dev);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(amb670yf01_set_refresh_120);
+
+int amb670yf01_set_hbm(bool on)
+{
+	struct amb670yf01 *ctx = amb670yf01_get();
+	int ret = 0;
+
+	if (!ctx)
+		return -ENODEV;
+
+	mutex_lock(&ctx->lock);
+	if (!ctx->ready || !ctx->display_on || ctx->fod_hbm == on)
+		goto out;
+
+	if (on) {
+		if (ctx->in_aod)
+			ret = amb670yf01_send_table(ctx->dsi, amb670yf01_nolp_cmds,
+						    ARRAY_SIZE(amb670yf01_nolp_cmds));
+		if (!ret)
+			ret = amb670yf01_send_table(ctx->dsi, amb670yf01_fod_on_cmds,
+						    ARRAY_SIZE(amb670yf01_fod_on_cmds));
+	} else {
+		ret = amb670yf01_send_table(ctx->dsi, amb670yf01_fod_off_cmds,
+					    ARRAY_SIZE(amb670yf01_fod_off_cmds));
+		if (!ret)
+			ret = amb670yf01_restore_brightness(ctx);
+		if (!ret && ctx->in_aod)
+			ret = amb670yf01_send_table(ctx->dsi, amb670yf01_lp1_cmds,
+						    ARRAY_SIZE(amb670yf01_lp1_cmds));
+	}
+	if (!ret)
+		ctx->fod_hbm = on;
+out:
+	mutex_unlock(&ctx->lock);
+	put_device(&ctx->dsi->dev);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(amb670yf01_set_hbm);
+
+int amb670yf01_set_power_status(int status)
+{
+	struct amb670yf01 *ctx = amb670yf01_get();
+	bool aod = status == 1 || status == 3;
+	int ret = 0;
+
+	if (!ctx)
+		return -ENODEV;
+
+	mutex_lock(&ctx->lock);
+	if (ctx->ready && ctx->display_on && status && aod != ctx->in_aod) {
+		if (ctx->fod_hbm) {
+			/* Applied when the fingerprint light goes out. */
+			ctx->in_aod = aod;
+		} else if (aod) {
+			ret = amb670yf01_send_table(ctx->dsi, amb670yf01_lp1_cmds,
+						    ARRAY_SIZE(amb670yf01_lp1_cmds));
+			if (!ret)
+				ctx->in_aod = true;
+		} else {
+			ret = amb670yf01_send_table(ctx->dsi, amb670yf01_nolp_cmds,
+						    ARRAY_SIZE(amb670yf01_nolp_cmds));
+			if (!ret) {
+				ctx->in_aod = false;
+				ret = amb670yf01_apply_refresh(ctx);
+			}
+			if (!ret)
+				ret = amb670yf01_restore_brightness(ctx);
+		}
+	}
+	if (!ret)
+		martini_lcd_power_status(status);
+	mutex_unlock(&ctx->lock);
+	put_device(&ctx->dsi->dev);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(amb670yf01_set_power_status);
 
 static int amb670yf01_get_resources(struct amb670yf01 *ctx, struct device *dev)
 {
@@ -515,6 +791,7 @@ static int amb670yf01_probe(struct mipi_dsi_device *dsi)
 		return ret;
 
 	ctx->dsi = dsi;
+	ctx->refresh_120hz = true;
 	spin_lock_init(&ctx->pulse_lock);
 	mutex_init(&ctx->lock);
 	mipi_dsi_set_drvdata(dsi, ctx);
