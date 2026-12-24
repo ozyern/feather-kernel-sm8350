@@ -1,0 +1,6 @@
+# Feather bring-up options on top of martini_defconfig
+CONFIG_LOCALVERSION="-Feather"
+# CONFIG_RUST is not set
+# CONFIG_WERROR is not set
+# CONFIG_DEBUG_INFO_BTF is not set
+CONFIG_DEBUG_INFO_NONE=y
