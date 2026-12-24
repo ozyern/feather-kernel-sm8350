@@ -32,3 +32,18 @@ CONFIG_CMDLINE="printk.devkmsg=on printk.time=1 rdinit=/init bootconfig msm.skip
 
 # Counts of the deep sleep states
 CONFIG_QCOM_STATS=y
+
+# CPU driven L3 cache, LLCC and DDR scaling
+CONFIG_INTERCONNECT_QCOM_OSM_L3=y
+CONFIG_QCOM_ICC_BWMON=y
+
+# No debug instrumentation in hot paths
+# CONFIG_TRACE_MMIO_ACCESS is not set
+# CONFIG_PAGE_OWNER is not set
+# CONFIG_MEM_ALLOC_PROFILING is not set
+# CONFIG_KASAN is not set
+# CONFIG_UBSAN is not set
+# CONFIG_DETECT_HUNG_TASK_BLOCKER is not set
+
+# The ROM turns huge pages on for every app, which costs over 1 GB
+# CONFIG_TRANSPARENT_HUGEPAGE is not set
