@@ -51,11 +51,286 @@
 		};
 	};
 
+	opp-table-cpu0 {
+		compatible = "operating-points-v2";
+		opp-shared;
+		phandle = <0x708a>;
+
+		opp-300000000 {
+			opp-hz = /bits/ 64 <300000000>;
+			opp-peak-kBps = <800000 9600000>;
+		};
+
+		opp-403200000 {
+			opp-hz = /bits/ 64 <403200000>;
+			opp-peak-kBps = <800000 12902400>;
+		};
+
+		opp-499200000 {
+			opp-hz = /bits/ 64 <499200000>;
+			opp-peak-kBps = <800000 15974400>;
+		};
+
+		opp-595200000 {
+			opp-hz = /bits/ 64 <595200000>;
+			opp-peak-kBps = <800000 19660800>;
+		};
+
+		opp-691200000 {
+			opp-hz = /bits/ 64 <691200000>;
+			opp-peak-kBps = <800000 19660800>;
+		};
+
+		opp-806400000 {
+			opp-hz = /bits/ 64 <806400000>;
+			opp-peak-kBps = <800000 22732800>;
+		};
+
+		opp-902400000 {
+			opp-hz = /bits/ 64 <902400000>;
+			opp-peak-kBps = <800000 28262400>;
+		};
+
+		opp-998400000 {
+			opp-hz = /bits/ 64 <998400000>;
+			opp-peak-kBps = <800000 31334400>;
+		};
+
+		opp-1094400000 {
+			opp-hz = /bits/ 64 <1094400000>;
+			opp-peak-kBps = <800000 31334400>;
+		};
+
+		opp-1209600000 {
+			opp-hz = /bits/ 64 <1209600000>;
+			opp-peak-kBps = <800000 33792000>;
+		};
+
+		opp-1305600000 {
+			opp-hz = /bits/ 64 <1305600000>;
+			opp-peak-kBps = <800000 36864000>;
+		};
+
+		opp-1401600000 {
+			opp-hz = /bits/ 64 <1401600000>;
+			opp-peak-kBps = <800000 39936000>;
+		};
+
+		opp-1497600000 {
+			opp-hz = /bits/ 64 <1497600000>;
+			opp-peak-kBps = <800000 42393600>;
+		};
+
+		opp-1612800000 {
+			opp-hz = /bits/ 64 <1612800000>;
+			opp-peak-kBps = <800000 45465600>;
+		};
+
+		opp-1708800000 {
+			opp-hz = /bits/ 64 <1708800000>;
+			opp-peak-kBps = <800000 48537600>;
+		};
+
+		opp-1804800000 {
+			opp-hz = /bits/ 64 <1804800000>;
+			opp-peak-kBps = <800000 50995200>;
+		};
+	};
+
+	opp-table-cpu4 {
+		compatible = "operating-points-v2";
+		opp-shared;
+		phandle = <0x708b>;
+
+		opp-710400000 {
+			opp-hz = /bits/ 64 <710400000>;
+			opp-peak-kBps = <800000 15974400>;
+		};
+
+		opp-844800000 {
+			opp-hz = /bits/ 64 <844800000>;
+			opp-peak-kBps = <800000 19660800>;
+		};
+
+		opp-960000000 {
+			opp-hz = /bits/ 64 <960000000>;
+			opp-peak-kBps = <800000 19660800>;
+		};
+
+		opp-1075200000 {
+			opp-hz = /bits/ 64 <1075200000>;
+			opp-peak-kBps = <800000 28262400>;
+		};
+
+		opp-1209600000 {
+			opp-hz = /bits/ 64 <1209600000>;
+			opp-peak-kBps = <800000 28262400>;
+		};
+
+		opp-1324800000 {
+			opp-hz = /bits/ 64 <1324800000>;
+			opp-peak-kBps = <800000 33792000>;
+		};
+
+		opp-1440000000 {
+			opp-hz = /bits/ 64 <1440000000>;
+			opp-peak-kBps = <800000 33792000>;
+		};
+
+		opp-1555200000 {
+			opp-hz = /bits/ 64 <1555200000>;
+			opp-peak-kBps = <800000 39936000>;
+		};
+
+		opp-1670400000 {
+			opp-hz = /bits/ 64 <1670400000>;
+			opp-peak-kBps = <800000 39936000>;
+		};
+
+		opp-1766400000 {
+			opp-hz = /bits/ 64 <1766400000>;
+			opp-peak-kBps = <800000 39936000>;
+		};
+
+		opp-1881600000 {
+			opp-hz = /bits/ 64 <1881600000>;
+			opp-peak-kBps = <800000 42393600>;
+		};
+
+		opp-1996800000 {
+			opp-hz = /bits/ 64 <1996800000>;
+			opp-peak-kBps = <6220000 42393600>;
+		};
+
+		opp-2112000000 {
+			opp-hz = /bits/ 64 <2112000000>;
+			opp-peak-kBps = <6220000 42393600>;
+		};
+
+		opp-2227200000 {
+			opp-hz = /bits/ 64 <2227200000>;
+			opp-peak-kBps = <6220000 48537600>;
+		};
+
+		opp-2342400000 {
+			opp-hz = /bits/ 64 <2342400000>;
+			opp-peak-kBps = <6220000 48537600>;
+		};
+
+		opp-2419200000 {
+			opp-hz = /bits/ 64 <2419200000>;
+			opp-peak-kBps = <6220000 48537600>;
+		};
+	};
+
+	opp-table-cpu7 {
+		compatible = "operating-points-v2";
+		opp-shared;
+		phandle = <0x708c>;
+
+		opp-844800000 {
+			opp-hz = /bits/ 64 <844800000>;
+			opp-peak-kBps = <800000 19660800>;
+		};
+
+		opp-960000000 {
+			opp-hz = /bits/ 64 <960000000>;
+			opp-peak-kBps = <800000 19660800>;
+		};
+
+		opp-1075200000 {
+			opp-hz = /bits/ 64 <1075200000>;
+			opp-peak-kBps = <800000 28262400>;
+		};
+
+		opp-1190400000 {
+			opp-hz = /bits/ 64 <1190400000>;
+			opp-peak-kBps = <800000 28262400>;
+		};
+
+		opp-1305600000 {
+			opp-hz = /bits/ 64 <1305600000>;
+			opp-peak-kBps = <800000 33792000>;
+		};
+
+		opp-1420800000 {
+			opp-hz = /bits/ 64 <1420800000>;
+			opp-peak-kBps = <800000 33792000>;
+		};
+
+		opp-1555200000 {
+			opp-hz = /bits/ 64 <1555200000>;
+			opp-peak-kBps = <800000 39936000>;
+		};
+
+		opp-1670400000 {
+			opp-hz = /bits/ 64 <1670400000>;
+			opp-peak-kBps = <800000 39936000>;
+		};
+
+		opp-1785600000 {
+			opp-hz = /bits/ 64 <1785600000>;
+			opp-peak-kBps = <800000 42393600>;
+		};
+
+		opp-1900800000 {
+			opp-hz = /bits/ 64 <1900800000>;
+			opp-peak-kBps = <800000 42393600>;
+		};
+
+		opp-2035200000 {
+			opp-hz = /bits/ 64 <2035200000>;
+			opp-peak-kBps = <6220000 42393600>;
+		};
+
+		opp-2150400000 {
+			opp-hz = /bits/ 64 <2150400000>;
+			opp-peak-kBps = <6220000 48537600>;
+		};
+
+		opp-2265600000 {
+			opp-hz = /bits/ 64 <2265600000>;
+			opp-peak-kBps = <6220000 48537600>;
+		};
+
+		opp-2380800000 {
+			opp-hz = /bits/ 64 <2380800000>;
+			opp-peak-kBps = <6220000 48537600>;
+		};
+
+		opp-2496000000 {
+			opp-hz = /bits/ 64 <2496000000>;
+			opp-peak-kBps = <6220000 50995200>;
+		};
+
+		opp-2592000000 {
+			opp-hz = /bits/ 64 <2592000000>;
+			opp-peak-kBps = <6220000 50995200>;
+		};
+
+		opp-2688000000 {
+			opp-hz = /bits/ 64 <2688000000>;
+			opp-peak-kBps = <8368000 50995200>;
+		};
+
+		opp-2764800000 {
+			opp-hz = /bits/ 64 <2764800000>;
+			opp-peak-kBps = <8368000 50995200>;
+		};
+
+		opp-2841600000 {
+			opp-hz = /bits/ 64 <2841600000>;
+			opp-peak-kBps = <8368000 50995200>;
+		};
+	};
+
 	cpus {
 		#address-cells = <0x02>;
 		#size-cells = <0x00>;
 
 		cpu@0 {
+			operating-points-v2 = <0x708a>;
+			interconnects = <0x65 0x02 0x03 0x64 0x01 0x03>, <0x7089 0x00 0x7089 0x01>;
 			dynamic-power-coefficient = <0x64>;
 			capacity-dmips-mhz = <0x1c0>;
 			device_type = "cpu";
@@ -87,6 +362,8 @@
 		};
 
 		cpu@100 {
+			operating-points-v2 = <0x708a>;
+			interconnects = <0x65 0x02 0x03 0x64 0x01 0x03>, <0x7089 0x00 0x7089 0x01>;
 			dynamic-power-coefficient = <0x64>;
 			capacity-dmips-mhz = <0x1c0>;
 			device_type = "cpu";
@@ -111,6 +388,8 @@
 		};
 
 		cpu@200 {
+			operating-points-v2 = <0x708a>;
+			interconnects = <0x65 0x02 0x03 0x64 0x01 0x03>, <0x7089 0x00 0x7089 0x01>;
 			dynamic-power-coefficient = <0x64>;
 			capacity-dmips-mhz = <0x1c0>;
 			device_type = "cpu";
@@ -135,6 +414,8 @@
 		};
 
 		cpu@300 {
+			operating-points-v2 = <0x708a>;
+			interconnects = <0x65 0x02 0x03 0x64 0x01 0x03>, <0x7089 0x00 0x7089 0x01>;
 			dynamic-power-coefficient = <0x64>;
 			capacity-dmips-mhz = <0x1c0>;
 			device_type = "cpu";
@@ -159,6 +440,8 @@
 		};
 
 		cpu@400 {
+			operating-points-v2 = <0x708b>;
+			interconnects = <0x65 0x02 0x03 0x64 0x01 0x03>, <0x7089 0x00 0x7089 0x01>;
 			dynamic-power-coefficient = <0x17c>;
 			capacity-dmips-mhz = <0x3d5>;
 			device_type = "cpu";
@@ -183,6 +466,8 @@
 		};
 
 		cpu@500 {
+			operating-points-v2 = <0x708b>;
+			interconnects = <0x65 0x02 0x03 0x64 0x01 0x03>, <0x7089 0x00 0x7089 0x01>;
 			dynamic-power-coefficient = <0x17c>;
 			capacity-dmips-mhz = <0x3d5>;
 			device_type = "cpu";
@@ -207,6 +492,8 @@
 		};
 
 		cpu@600 {
+			operating-points-v2 = <0x708b>;
+			interconnects = <0x65 0x02 0x03 0x64 0x01 0x03>, <0x7089 0x00 0x7089 0x01>;
 			dynamic-power-coefficient = <0x17c>;
 			capacity-dmips-mhz = <0x3d5>;
 			device_type = "cpu";
@@ -231,6 +518,8 @@
 		};
 
 		cpu@700 {
+			operating-points-v2 = <0x708c>;
+			interconnects = <0x65 0x02 0x03 0x64 0x01 0x03>, <0x7089 0x00 0x7089 0x01>;
 			dynamic-power-coefficient = <0x24e>;
 			capacity-dmips-mhz = <0x400>;
 			device_type = "cpu";
@@ -2688,6 +2977,88 @@
 			#interconnect-cells = <0x02>;
 			qcom,bcm-voters = <0x5e>;
 			phandle = <0x152>;
+		};
+
+		pmu@9091000 {
+			compatible = "qcom,sm8350-llcc-bwmon", "qcom,sc7280-llcc-bwmon";
+			reg = <0x00 0x9091000 0x00 0x1000>;
+			interrupts = <0x00 0x51 0x04>;
+			interconnects = <0x64 0x00 0x03 0x64 0x01 0x03>;
+			operating-points-v2 = <0x708e>;
+
+			opp-table {
+				compatible = "operating-points-v2";
+				phandle = <0x708e>;
+
+				opp-0 {
+					opp-peak-kBps = <800000>;
+				};
+
+				opp-1 {
+					opp-peak-kBps = <1804000>;
+				};
+
+				opp-2 {
+					opp-peak-kBps = <2188000>;
+				};
+
+				opp-3 {
+					opp-peak-kBps = <3072000>;
+				};
+
+				opp-4 {
+					opp-peak-kBps = <6220000>;
+				};
+
+				opp-5 {
+					opp-peak-kBps = <8368000>;
+				};
+
+				opp-6 {
+					opp-peak-kBps = <12784000>;
+				};
+			};
+		};
+
+		pmu@90b6400 {
+			compatible = "qcom,sm8350-cpu-bwmon", "qcom,sdm845-bwmon";
+			reg = <0x00 0x90b6400 0x00 0x600>;
+			interrupts = <0x00 0x245 0x04>;
+			interconnects = <0x65 0x02 0x03 0x65 0x0e 0x03>;
+			operating-points-v2 = <0x708d>;
+
+			opp-table {
+				compatible = "operating-points-v2";
+				phandle = <0x708d>;
+
+				opp-0 {
+					opp-peak-kBps = <2400000>;
+				};
+
+				opp-1 {
+					opp-peak-kBps = <4800000>;
+				};
+
+				opp-2 {
+					opp-peak-kBps = <7456000>;
+				};
+
+				opp-3 {
+					opp-peak-kBps = <9600000>;
+				};
+
+				opp-4 {
+					opp-peak-kBps = <12896000>;
+				};
+
+				opp-5 {
+					opp-peak-kBps = <14928000>;
+				};
+
+				opp-6 {
+					opp-peak-kBps = <16000000>;
+				};
+			};
 		};
 
 		interconnect@9100000 {
@@ -5258,6 +5629,15 @@
 			};
 		};
 
+		interconnect@18590000 {
+			compatible = "qcom,sm8350-epss-l3", "qcom,sm8250-epss-l3";
+			reg = <0x00 0x18590000 0x00 0x1000>;
+			clocks = <0x2c 0x00 0x33 0x23>;
+			clock-names = "xo", "alternate";
+			#interconnect-cells = <0x01>;
+			phandle = <0x7089>;
+		};
+
 		cpufreq@18591000 {
 			compatible = "qcom,sm8350-cpufreq-epss", "qcom,cpufreq-epss";
 			reg = <0x00 0x18591000 0x00 0x1000 0x00 0x18592000 0x00 0x1000 0x00 0x18593000 0x00 0x1000>;
@@ -7434,10 +7814,11 @@
 			qcom,proxy-clock-names = "gcc_video_axi1", "cvp_clk", "core_clk";
 			qcom,clock-configs = <0x00 0x01 0x01>;
 			qcom,allowed-clock-rates = <0x10b07600 0x15d0b780 0x1a76e700>;
-			resets = <0x33 0x24 0xae 0x06>;
+			resets = <0x33 0x24 0xae 0x05>;
 			reset-names = "cvp_axi_reset", "cvp_core_reset";
 			reset-power-status = <0x02 0x01>;
-			power-domains = <0xae 0x01>;
+			power-domains = <0xae 0x01 0xae 0x03>;
+			power-domain-names = "cvp", "cvp-core";
 			qcom,reg-presets = <0xb0088 0x00>;
 			qcom,ipcc-reg = <0x400000 0x100000>;
 			pas-id = <0x1a>;
@@ -7492,20 +7873,27 @@
 		phandle = <0x18b>;
 
 		cpu0-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x01>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x708f>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xc1>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xc2>;
@@ -7521,6 +7909,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x708f>;
+					cooling-device = <0x14 0x00 0x02 0x15 0x00 0x02 0x16 0x00 0x02 0x17 0x00 0x02>;
+				};
+
 				map0 {
 					trip = <0xc1>;
 					cooling-device = <0x14 0xffffffff 0xffffffff 0x15 0xffffffff 0xffffffff 0x16 0xffffffff 0xffffffff 0x17 0xffffffff 0xffffffff>;
@@ -7534,20 +7927,27 @@
 		};
 
 		cpu1-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x02>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x7090>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xc3>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xc4>;
@@ -7563,6 +7963,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x7090>;
+					cooling-device = <0x14 0x00 0x02 0x15 0x00 0x02 0x16 0x00 0x02 0x17 0x00 0x02>;
+				};
+
 				map0 {
 					trip = <0xc3>;
 					cooling-device = <0x14 0xffffffff 0xffffffff 0x15 0xffffffff 0xffffffff 0x16 0xffffffff 0xffffffff 0x17 0xffffffff 0xffffffff>;
@@ -7576,20 +7981,27 @@
 		};
 
 		cpu2-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x03>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x7091>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xc5>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xc6>;
@@ -7605,6 +8017,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x7091>;
+					cooling-device = <0x14 0x00 0x02 0x15 0x00 0x02 0x16 0x00 0x02 0x17 0x00 0x02>;
+				};
+
 				map0 {
 					trip = <0xc5>;
 					cooling-device = <0x14 0xffffffff 0xffffffff 0x15 0xffffffff 0xffffffff 0x16 0xffffffff 0xffffffff 0x17 0xffffffff 0xffffffff>;
@@ -7618,20 +8035,27 @@
 		};
 
 		cpu3-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x04>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x7092>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xc7>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xc8>;
@@ -7647,6 +8071,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x7092>;
+					cooling-device = <0x14 0x00 0x02 0x15 0x00 0x02 0x16 0x00 0x02 0x17 0x00 0x02>;
+				};
+
 				map0 {
 					trip = <0xc7>;
 					cooling-device = <0x14 0xffffffff 0xffffffff 0x15 0xffffffff 0xffffffff 0x16 0xffffffff 0xffffffff 0x17 0xffffffff 0xffffffff>;
@@ -7660,20 +8089,27 @@
 		};
 
 		cpu4-top-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x07>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x7093>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xc9>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xca>;
@@ -7689,6 +8125,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x7093>;
+					cooling-device = <0x18 0x00 0x06 0x19 0x00 0x06 0x1a 0x00 0x06 0x1b 0x00 0x09>;
+				};
+
 				map0 {
 					trip = <0xc9>;
 					cooling-device = <0x18 0xffffffff 0xffffffff 0x19 0xffffffff 0xffffffff 0x1a 0xffffffff 0xffffffff 0x1b 0xffffffff 0xffffffff>;
@@ -7702,20 +8143,27 @@
 		};
 
 		cpu5-top-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x08>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x7094>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xcb>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xcc>;
@@ -7731,6 +8179,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x7094>;
+					cooling-device = <0x18 0x00 0x06 0x19 0x00 0x06 0x1a 0x00 0x06 0x1b 0x00 0x09>;
+				};
+
 				map0 {
 					trip = <0xcb>;
 					cooling-device = <0x18 0xffffffff 0xffffffff 0x19 0xffffffff 0xffffffff 0x1a 0xffffffff 0xffffffff 0x1b 0xffffffff 0xffffffff>;
@@ -7744,20 +8197,27 @@
 		};
 
 		cpu6-top-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x09>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x7095>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xcd>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xce>;
@@ -7773,6 +8233,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x7095>;
+					cooling-device = <0x18 0x00 0x06 0x19 0x00 0x06 0x1a 0x00 0x06 0x1b 0x00 0x09>;
+				};
+
 				map0 {
 					trip = <0xcd>;
 					cooling-device = <0x18 0xffffffff 0xffffffff 0x19 0xffffffff 0xffffffff 0x1a 0xffffffff 0xffffffff 0x1b 0xffffffff 0xffffffff>;
@@ -7786,20 +8251,27 @@
 		};
 
 		cpu7-top-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x0a>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x7096>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xcf>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xd0>;
@@ -7815,6 +8287,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x7096>;
+					cooling-device = <0x18 0x00 0x06 0x19 0x00 0x06 0x1a 0x00 0x06 0x1b 0x00 0x09>;
+				};
+
 				map0 {
 					trip = <0xcf>;
 					cooling-device = <0x18 0xffffffff 0xffffffff 0x19 0xffffffff 0xffffffff 0x1a 0xffffffff 0xffffffff 0x1b 0xffffffff 0xffffffff>;
@@ -7828,20 +8305,27 @@
 		};
 
 		cpu4-bottom-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x0b>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x7097>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xd1>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xd2>;
@@ -7857,6 +8341,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x7097>;
+					cooling-device = <0x18 0x00 0x06 0x19 0x00 0x06 0x1a 0x00 0x06 0x1b 0x00 0x09>;
+				};
+
 				map0 {
 					trip = <0xd1>;
 					cooling-device = <0x18 0xffffffff 0xffffffff 0x19 0xffffffff 0xffffffff 0x1a 0xffffffff 0xffffffff 0x1b 0xffffffff 0xffffffff>;
@@ -7870,20 +8359,27 @@
 		};
 
 		cpu5-bottom-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x0c>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x7098>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xd3>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xd4>;
@@ -7899,6 +8395,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x7098>;
+					cooling-device = <0x18 0x00 0x06 0x19 0x00 0x06 0x1a 0x00 0x06 0x1b 0x00 0x09>;
+				};
+
 				map0 {
 					trip = <0xd3>;
 					cooling-device = <0x18 0xffffffff 0xffffffff 0x19 0xffffffff 0xffffffff 0x1a 0xffffffff 0xffffffff 0x1b 0xffffffff 0xffffffff>;
@@ -7912,20 +8413,27 @@
 		};
 
 		cpu6-bottom-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x0d>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x7099>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xd5>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xd6>;
@@ -7941,6 +8449,11 @@
 
 			cooling-maps {
 
+				map-warm {
+					trip = <0x7099>;
+					cooling-device = <0x18 0x00 0x06 0x19 0x00 0x06 0x1a 0x00 0x06 0x1b 0x00 0x09>;
+				};
+
 				map0 {
 					trip = <0xd5>;
 					cooling-device = <0x18 0xffffffff 0xffffffff 0x19 0xffffffff 0xffffffff 0x1a 0xffffffff 0xffffffff 0x1b 0xffffffff 0xffffffff>;
@@ -7954,20 +8467,27 @@
 		};
 
 		cpu7-bottom-thermal {
-			polling-delay-passive = <0xfa>;
+			polling-delay-passive = <0x64>;
 			thermal-sensors = <0xc0 0x0e>;
 
 			trips {
 
+				trip-warm {
+					temperature = <0xc350>;
+					hysteresis = <0x1388>;
+					type = "passive";
+					phandle = <0x709a>;
+				};
+
 				trip-point0 {
-					temperature = <0x15f90>;
-					hysteresis = <0x7d0>;
+					temperature = <0x11170>;
+					hysteresis = <0xbb8>;
 					type = "passive";
 					phandle = <0xd7>;
 				};
 
 				trip-point1 {
-					temperature = <0x17318>;
+					temperature = <0x14c08>;
 					hysteresis = <0x7d0>;
 					type = "passive";
 					phandle = <0xd8>;
@@ -7982,6 +8502,11 @@
 			};
 
 			cooling-maps {
+
+				map-warm {
+					trip = <0x709a>;
+					cooling-device = <0x18 0x00 0x06 0x19 0x00 0x06 0x1a 0x00 0x06 0x1b 0x00 0x09>;
+				};
 
 				map0 {
 					trip = <0xd7>;
