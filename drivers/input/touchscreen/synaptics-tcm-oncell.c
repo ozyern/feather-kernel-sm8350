@@ -66,6 +66,9 @@ struct s3908 {
 	bool identified;
 	bool stopping;
 	bool irq_stopped;
+	/* Report layout confirmed by the firmware when it is not ours. */
+	u8 layout[64];
+	bool stock_layout;
 };
 
 
@@ -462,6 +465,12 @@ static int s3908_configure(struct s3908 *ts)
 		6, 4, 7, 4, 8, 16, 9, 16, /* slot, classification, x, y */
 		3, 0,  /* foreach end, report end */
 	};
+	static const u8 stock_config[] = {
+		16, 8, 198, 48,	/* double tap, gesture information */
+		1,		/* foreach active object */
+		6, 4, 7, 4, 8, 16, 9, 16, 11, 12, 12, 12, 203, 32,
+		3, 0,
+	};
 	u8 *report_config;
 	u8 report = TCM_TOUCH_REPORT;
 	u16 cfg_size, x, y, objects, status;
@@ -515,17 +524,30 @@ static int s3908_configure(struct s3908 *ts)
 		return ret;
 	}
 	ret = s3908_command(ts, TCM_SET_REPORT_CONFIG, report_config, cfg_size);
-	kfree(report_config);
-	if (ret)
+	if (!ret)
+		ret = s3908_command(ts, TCM_GET_REPORT_CONFIG, NULL, 0);
+	if (ret) {
+		kfree(report_config);
 		return ret;
-	ret = s3908_command(ts, TCM_GET_REPORT_CONFIG, NULL, 0);
-	if (ret)
-		return ret;
-	if (ts->length < sizeof(config) ||
-	    memcmp(ts->rx + 4, config, sizeof(config))) {
-		dev_err(&ts->client->dev, "TCM report configuration readback mismatch\n");
-		return -EPROTO;
 	}
+	ts->stock_layout = ts->length < sizeof(config) ||
+			   memcmp(ts->rx + 4, config, sizeof(config));
+	if (ts->stock_layout) {
+		/* Some firmware only takes the layout of the vendor driver. */
+		memset(report_config, 0, cfg_size);
+		memcpy(report_config, stock_config, min_t(u16, cfg_size, sizeof(stock_config)));
+		ret = s3908_command(ts, TCM_SET_REPORT_CONFIG, report_config, cfg_size);
+		if (!ret)
+			ret = s3908_command(ts, TCM_GET_REPORT_CONFIG, NULL, 0);
+		if (ret) {
+			kfree(report_config);
+			return ret;
+		}
+		memset(ts->layout, 0, sizeof(ts->layout));
+		memcpy(ts->layout, ts->rx + 4, min_t(u16, ts->length, sizeof(ts->layout)));
+		dev_info(&ts->client->dev, "TCM report layout %*ph\n", 32, ts->layout);
+	}
+	kfree(report_config);
 	ret = s3908_command(ts, TCM_ENABLE_REPORT, &report, 1);
 	if (ret)
 		return ret;
@@ -602,8 +624,13 @@ static irqreturn_t s3908_irq(int irq, void *data)
 		goto recover;
 	if (ts->code != TCM_TOUCH_REPORT)
 		goto out;
-	ret = s3908_decode_contacts(ts->rx + 4, ts->length, ts->max_objects,
-				     ts->max_x, ts->max_y, contacts);
+	if (ts->stock_layout)
+		ret = s3908_decode_layout(ts->layout, sizeof(ts->layout), ts->rx + 4,
+					  ts->length, ts->max_objects, ts->max_x,
+					  ts->max_y, contacts);
+	else
+		ret = s3908_decode_contacts(ts->rx + 4, ts->length, ts->max_objects,
+					    ts->max_x, ts->max_y, contacts);
 	if (ret < 0)
 		goto recover;
 	for (i = 0; i < ret; i++) {

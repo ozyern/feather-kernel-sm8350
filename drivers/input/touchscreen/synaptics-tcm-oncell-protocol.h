@@ -38,4 +38,79 @@ static inline int s3908_decode_contacts(const u8 *data, unsigned int len,
 	}
 	return count;
 }
+
+static inline u32 s3908_bits(const u8 *data, unsigned int offset, unsigned int bits)
+{
+	unsigned int i;
+	u32 value = 0;
+
+	for (i = 0; i < bits && i < 32; i++, offset++)
+		value |= (u32)((data[offset / 8] >> (offset % 8)) & 1) << i;
+	return value;
+}
+
+/* Walk a report by the layout the firmware confirmed: code and size pairs, with
+ * the fields between "foreach active" and "foreach end" repeated per contact.
+ */
+static inline int s3908_decode_layout(const u8 *layout, unsigned int layout_len,
+		const u8 *data, unsigned int len, unsigned int max_objects,
+		u16 max_x, u16 max_y, struct s3908_contact *contacts)
+{
+	unsigned int idx = 0, loop = 0, offset = 0, start = 0, total = len * 8;
+	unsigned int count = 0, used = 0;
+	struct s3908_contact c = { };
+
+	while (idx < layout_len) {
+		u8 code = layout[idx++];
+		u8 bits;
+
+		if (!code)
+			break;
+		if (code == 1) {	/* foreach active object */
+			loop = idx;
+			start = offset;
+			continue;
+		}
+		if (code == 3) {	/* foreach end */
+			if (!loop || offset == start)
+				return -EPROTO;
+			if (c.slot >= max_objects || c.slot >= S3908_MAX_CONTACTS ||
+			    (used & (1U << c.slot)) || c.x > max_x || c.y > max_y)
+				return -EPROTO;
+			used |= 1U << c.slot;
+			contacts[count++] = c;
+			if (count == S3908_MAX_CONTACTS ||
+			    offset + (offset - start) > total)
+				break;
+			start = offset;
+			idx = loop;
+			continue;
+		}
+		if (code == 4) {	/* pad to next byte */
+			offset = round_up(offset, 8);
+			continue;
+		}
+		if (idx >= layout_len)
+			return -EPROTO;
+		bits = layout[idx++];
+		if (offset + bits > total)
+			return loop ? count : -EPROTO;
+		switch (code) {
+		case 6:
+			c.slot = s3908_bits(data, offset, bits);
+			break;
+		case 7:
+			c.classification = s3908_bits(data, offset, bits);
+			break;
+		case 8:
+			c.x = s3908_bits(data, offset, bits);
+			break;
+		case 9:
+			c.y = s3908_bits(data, offset, bits);
+			break;
+		}
+		offset += bits;
+	}
+	return count;
+}
 #endif
