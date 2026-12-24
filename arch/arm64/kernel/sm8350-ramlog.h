@@ -9,22 +9,26 @@
 #include <linux/console.h>
 #include <linux/io.h>
 #include <linux/sizes.h>
+#include <linux/string.h>
 
 #define SM8350_RAMLOG_PHYS	0xe9a80000UL
-#define SM8350_RAMLOG_SIZE	(SZ_256K - SZ_4K)
+#define SM8350_RAMLOG_EARLY	(SZ_256K - SZ_4K) /* early_ioremap() limit */
+#define SM8350_RAMLOG_SIZE	SZ_2M
 #define SM8350_RAMLOG_HDR	12
 #define SM8350_RAMLOG_SIG	0x43474244 /* struct persistent_ram_buffer */
 
 static void __iomem *sm8350_ramlog;
+static u32 sm8350_ramlog_size = SM8350_RAMLOG_EARLY;
 static u32 sm8350_ramlog_len = 16; /* after the head.S marker */
 
 /* Keep the oldest messages: the start of a failed boot matters most. */
 static void sm8350_ramlog_write(struct console *con, const char *s, unsigned int n)
 {
-	u32 room = SM8350_RAMLOG_SIZE - SM8350_RAMLOG_HDR - sm8350_ramlog_len;
+	u32 room = sm8350_ramlog_size - SM8350_RAMLOG_HDR - sm8350_ramlog_len;
 
 	n = min(n, room);
-	if (!n)
+	/* Skip refused 5.4 modules and SELinux audits, they flood the log. */
+	if (!n || strnstr(s, ".this_module section size", n) || strnstr(s, " avc: ", n))
 		return;
 	memcpy_toio(sm8350_ramlog + SM8350_RAMLOG_HDR + sm8350_ramlog_len, s, n);
 	sm8350_ramlog_len += n;
@@ -43,7 +47,7 @@ static struct console sm8350_ramlog_console = {
 
 static void __init sm8350_ramlog_init(void)
 {
-	sm8350_ramlog = early_ioremap(SM8350_RAMLOG_PHYS, SM8350_RAMLOG_SIZE);
+	sm8350_ramlog = early_ioremap(SM8350_RAMLOG_PHYS, SM8350_RAMLOG_EARLY);
 	if (sm8350_ramlog)
 		register_console(&sm8350_ramlog_console);
 }
@@ -75,7 +79,7 @@ static void sm8350_bringup_tick(struct timer_list *t)
 
 	if (elapsed >= sm8350_reboot_after) {
 		pr_emerg("SM8350: bring-up time limit reached, restarting\n");
-		show_state_filter(TASK_UNINTERRUPTIBLE);
+		show_state();
 		emergency_restart();
 	}
 	arm_smccc_1_1_smc(SM8350_WDT_PET, 0, &res);
@@ -87,6 +91,16 @@ static DEFINE_TIMER(sm8350_bringup_timer, sm8350_bringup_tick);
 static int __init sm8350_bringup_init(void)
 {
 	struct arm_smccc_res res;
+	void __iomem *early = sm8350_ramlog, *full;
+
+	full = early ? ioremap(SM8350_RAMLOG_PHYS, SM8350_RAMLOG_SIZE) : NULL;
+	if (full) {
+		console_lock();
+		sm8350_ramlog = full;
+		sm8350_ramlog_size = SM8350_RAMLOG_SIZE;
+		console_unlock();
+		early_iounmap(early, SM8350_RAMLOG_EARLY);
+	}
 
 	if (sm8350_reboot_after)
 		mod_timer(&sm8350_bringup_timer, jiffies + HZ);
