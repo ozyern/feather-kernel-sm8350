@@ -13,6 +13,7 @@
 
 #include <drm/drm_drv.h>
 #include <drm/drm_file.h>
+#include <drm/drm_framebuffer.h>
 #include <drm/drm_ioctl.h>
 #include <drm/drm_of.h>
 
@@ -788,6 +789,45 @@ static int msm_ioctl_submitqueue_close(struct drm_device *dev, void *data,
 	return msm_submitqueue_remove(file->driver_priv, id);
 }
 
+/*
+ * Used by the vendor display composer to release a framebuffer. Unlike
+ * DRM_IOCTL_MODE_RMFB this leaves planes that still scan it out alone, the
+ * atomic state holds its own reference until the next flip.
+ */
+static int msm_ioctl_rmfb2(struct drm_device *dev, void *data,
+			   struct drm_file *file)
+{
+	struct drm_framebuffer *fb, *fbl;
+	u32 *id = data;
+	bool found = false;
+
+	if (!drm_core_check_feature(dev, DRIVER_MODESET))
+		return -EOPNOTSUPP;
+
+	fb = drm_framebuffer_lookup(dev, file, *id);
+	if (!fb)
+		return -ENOENT;
+
+	mutex_lock(&file->fbs_lock);
+	list_for_each_entry(fbl, &file->fbs, filp_head) {
+		if (fbl == fb) {
+			list_del_init(&fb->filp_head);
+			found = true;
+			break;
+		}
+	}
+	mutex_unlock(&file->fbs_lock);
+
+	/* drop the reference the file held */
+	if (found)
+		drm_framebuffer_put(fb);
+
+	/* drop the reference drm_framebuffer_lookup() took */
+	drm_framebuffer_put(fb);
+
+	return found ? 0 : -ENOENT;
+}
+
 static const struct drm_ioctl_desc msm_ioctls[] = {
 	DRM_IOCTL_DEF_DRV(MSM_GET_PARAM,    msm_ioctl_get_param,    DRM_RENDER_ALLOW),
 	DRM_IOCTL_DEF_DRV(MSM_SET_PARAM,    msm_ioctl_set_param,    DRM_RENDER_ALLOW),
@@ -802,6 +842,7 @@ static const struct drm_ioctl_desc msm_ioctls[] = {
 	DRM_IOCTL_DEF_DRV(MSM_SUBMITQUEUE_CLOSE, msm_ioctl_submitqueue_close, DRM_RENDER_ALLOW),
 	DRM_IOCTL_DEF_DRV(MSM_SUBMITQUEUE_QUERY, msm_ioctl_submitqueue_query, DRM_RENDER_ALLOW),
 	DRM_IOCTL_DEF_DRV(MSM_VM_BIND,      msm_ioctl_vm_bind,      DRM_RENDER_ALLOW),
+	DRM_IOCTL_DEF_DRV(MSM_RMFB2,        msm_ioctl_rmfb2,        0),
 };
 
 static void msm_show_fdinfo(struct drm_printer *p, struct drm_file *file)
