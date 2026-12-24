@@ -414,7 +414,8 @@ static void dsi_mgr_bridge_mode_set(struct drm_bridge *bridge,
 			ret = ams662zs01_set_refresh_120(panel_node,
 					      drm_mode_vrefresh(adjusted_mode) == 120);
 			if (of_device_is_compatible(panel_node, "samsung,amb670yf01"))
-				ret = amb670yf01_set_refresh_120(drm_mode_vrefresh(adjusted_mode) == 120);
+				ret = msm_dsi_host_set_lane_rate(host,
+								 amb670yf01_set_mode(adjusted_mode));
 			of_node_put(panel_node);
 			if (ret)
 				DRM_ERROR("panel refresh command failed: %d\n", ret);

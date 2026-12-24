@@ -134,6 +134,8 @@ struct msm_dsi_host {
 	unsigned long byte_intf_clk_rate;
 	unsigned long pixel_clk_rate;
 	unsigned long cmd_bit_clk_rate;
+	/* The panel picks its DSC slices to fit each of its modes. */
+	bool dsc_follows_mode;
 	u32 martini_dsi_frame_count;
 	unsigned long esc_clk_rate;
 
@@ -1967,6 +1969,8 @@ static int dsi_host_attach(struct mipi_dsi_host *host,
 		msm_host->cmd_bit_clk_rate = dsi->hs_rate;
 	if (dsi->dsc)
 		msm_host->dsc = dsi->dsc;
+	msm_host->dsc_follows_mode =
+		of_device_is_compatible(dsi->dev.of_node, "samsung,amb670yf01");
 
 	ret = dsi_dev_attach(msm_host->pdev);
 	if (ret)
@@ -2915,6 +2919,16 @@ unlock_ret:
 	return 0;
 }
 
+/* For panels whose lane rate depends on the mode. Takes a rate or an error. */
+int msm_dsi_host_set_lane_rate(struct mipi_dsi_host *host, long rate)
+{
+	if (rate <= 0)
+		return rate ?: -EINVAL;
+
+	to_msm_dsi_host(host)->cmd_bit_clk_rate = rate;
+	return 0;
+}
+
 int msm_dsi_host_set_display_mode(struct mipi_dsi_host *host,
 				  const struct drm_display_mode *mode)
 {
@@ -2942,7 +2956,7 @@ enum drm_mode_status msm_dsi_host_check_dsc(struct mipi_dsi_host *host,
 	int pic_width = mode->hdisplay;
 	int pic_height = mode->vdisplay;
 
-	if (!msm_host->dsc)
+	if (!msm_host->dsc || msm_host->dsc_follows_mode)
 		return MODE_OK;
 
 	if (pic_width % dsc->slice_width) {

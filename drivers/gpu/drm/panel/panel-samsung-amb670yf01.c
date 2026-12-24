@@ -8,8 +8,8 @@
  * the panel. This driver only powers and resets the bridge and makes sure it
  * is in bypass; its video processing is not used.
  *
- * Timings and the initialisation table are timing@fhd_sdc_60 of the stock
- * qcom,mdss_dsi_samsung_amb670yf01_dsc_cmd node.
+ * Timings and tables are the fhd_sdc and wqhd_sdc entries, 60 and 120 Hz, of
+ * the stock qcom,mdss_dsi_samsung_amb670yf01_dsc_cmd node.
  */
 
 #include <linux/backlight.h>
@@ -91,23 +91,10 @@ static const struct amb670yf01_cmd amb670yf01_on_cmds[] = {
 	{ 0x15,   0,  2, { 0x35, 0x00 } },
 	{ 0x15,   0,  2, { 0xb9, 0x00 } },
 	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } },
-	{ 0x39,   0,  5, { 0x2a, 0x00, 0x00, 0x04, 0x37 } },
-	{ 0x39,   0,  5, { 0x2b, 0x00, 0x00, 0x09, 0x6b } },
-	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } },
-	{ 0x39,   0,  2, { 0xc3, 0x89 } },
-	{ 0x39,   0,  4, { 0xb0, 0x00, 0x24, 0xc3 } },
-	{ 0x39,   0, 18, { 0xc3, 0xfd, 0x00, 0xfd, 0x00, 0xfd, 0x00, 0xfd, 0x00, 0xfd, 0x00,
-		0xfd, 0x00, 0xfd, 0x00, 0xfd, 0x00, 0xfd } },
-	{ 0x39,   0,  4, { 0xb0, 0x00, 0x3a, 0xc3 } },
-	{ 0x39,   0, 18, { 0xc3, 0xb0, 0x00, 0xb0, 0x00, 0xb0, 0x00, 0xb0, 0x00, 0xb0, 0x00,
-		0xb0, 0x00, 0xb0, 0x00, 0xb0, 0x00, 0xb0 } },
-	{ 0x39,   0,  4, { 0xb0, 0x00, 0x50, 0xc3 } },
-	{ 0x39,   0, 18, { 0xc3, 0x43, 0x00, 0x43, 0x00, 0x43, 0x00, 0x43, 0x00, 0x43, 0x00,
-		0x43, 0x00, 0x43, 0x00, 0x43, 0x00, 0x43 } },
-	{ 0x39,   0,  4, { 0xb0, 0x00, 0x61, 0xc3 } },
-	{ 0x39,   0, 23, { 0xc3, 0xcc, 0xcc, 0xcc, 0xcc, 0xc0, 0xfe, 0x00, 0xfe, 0x00, 0xfe,
-		0x00, 0xfe, 0x00, 0xfe, 0x00, 0xfe, 0x00, 0xfe, 0x00, 0xfe, 0x00, 0xfe } },
-	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } },
+};
+
+/* The rest of the power-on table, after the resolution. */
+static const struct amb670yf01_cmd amb670yf01_on_tail_cmds[] = {
 	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } },
 	{ 0x39,   0,  4, { 0xb0, 0x00, 0x2b, 0xf6 } },
 	{ 0x39,   0,  4, { 0xf6, 0x60, 0x63, 0x69 } },
@@ -137,6 +124,35 @@ static const struct amb670yf01_cmd amb670yf01_on_cmds[] = {
 	{ 0x15,   0,  2, { 0x1f, 0x02 } },
 	{ 0x39,   0,  4, { 0xb0, 0x00, 0x54, 0x1f } },
 	{ 0x15,   0,  2, { 0x1f, 0x00 } },
+	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } },
+};
+
+/* Window and scaler of the panel, which has 1440x3216 pixels. */
+static const struct amb670yf01_cmd amb670yf01_fhd_cmds[] = {
+	{ 0x39,   0,  5, { 0x2a, 0x00, 0x00, 0x04, 0x37 } },
+	{ 0x39,   0,  5, { 0x2b, 0x00, 0x00, 0x09, 0x6b } },
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } },
+	{ 0x39,   0,  2, { 0xc3, 0x89 } },
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x24, 0xc3 } },
+	{ 0x39,   0, 18, { 0xc3, 0xfd, 0x00, 0xfd, 0x00, 0xfd, 0x00, 0xfd, 0x00, 0xfd, 0x00,
+		0xfd, 0x00, 0xfd, 0x00, 0xfd, 0x00, 0xfd } },
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x3a, 0xc3 } },
+	{ 0x39,   0, 18, { 0xc3, 0xb0, 0x00, 0xb0, 0x00, 0xb0, 0x00, 0xb0, 0x00, 0xb0, 0x00,
+		0xb0, 0x00, 0xb0, 0x00, 0xb0, 0x00, 0xb0 } },
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x50, 0xc3 } },
+	{ 0x39,   0, 18, { 0xc3, 0x43, 0x00, 0x43, 0x00, 0x43, 0x00, 0x43, 0x00, 0x43, 0x00,
+		0x43, 0x00, 0x43, 0x00, 0x43, 0x00, 0x43 } },
+	{ 0x39,   0,  4, { 0xb0, 0x00, 0x61, 0xc3 } },
+	{ 0x39,   0, 23, { 0xc3, 0xcc, 0xcc, 0xcc, 0xcc, 0xc0, 0xfe, 0x00, 0xfe, 0x00, 0xfe,
+		0x00, 0xfe, 0x00, 0xfe, 0x00, 0xfe, 0x00, 0xfe, 0x00, 0xfe, 0x00, 0xfe } },
+	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } },
+};
+
+static const struct amb670yf01_cmd amb670yf01_wqhd_cmds[] = {
+	{ 0x39,   0,  5, { 0x2a, 0x00, 0x00, 0x05, 0x9f } },
+	{ 0x39,   0,  5, { 0x2b, 0x00, 0x00, 0x0c, 0x8f } },
+	{ 0x39,   0,  3, { 0xf0, 0x5a, 0x5a } },
+	{ 0x15,   0,  2, { 0xc3, 0x00 } },
 	{ 0x39,   0,  3, { 0xf0, 0xa5, 0xa5 } },
 };
 
@@ -255,6 +271,7 @@ struct amb670yf01 {
 	bool fod_hbm;
 	bool in_aod;
 	bool refresh_120hz;
+	bool wqhd;
 };
 
 static inline struct amb670yf01 *to_amb670yf01(struct drm_panel *panel)
@@ -414,6 +431,20 @@ static int amb670yf01_init_panel(struct amb670yf01 *ctx)
 	if (ret)
 		return ret;
 
+	if (ctx->wqhd)
+		ret = amb670yf01_send_table(dsi, amb670yf01_wqhd_cmds,
+					    ARRAY_SIZE(amb670yf01_wqhd_cmds));
+	else
+		ret = amb670yf01_send_table(dsi, amb670yf01_fhd_cmds,
+					    ARRAY_SIZE(amb670yf01_fhd_cmds));
+	if (ret)
+		return ret;
+
+	ret = amb670yf01_send_table(dsi, amb670yf01_on_tail_cmds,
+				    ARRAY_SIZE(amb670yf01_on_tail_cmds));
+	if (ret)
+		return ret;
+
 	/* The initial sequence selects 60 Hz. */
 	return READ_ONCE(ctx->refresh_120hz) ? amb670yf01_apply_refresh(ctx) : 0;
 }
@@ -500,8 +531,40 @@ static int amb670yf01_disable(struct drm_panel *panel)
 	return dsi_ctx.accum_err;
 }
 
+/* The names are unique for the stock HAL, see the mode_properties blob. */
 static const struct drm_display_mode amb670yf01_modes[] = {
 	{
+		.name = "1440x3216x120",
+		.clock = (1440 + 88 + 8 + 57) * (3216 + 8 + 8 + 8) * 120 / 1000,
+		.hdisplay = 1440,
+		.hsync_start = 1440 + 88,
+		.hsync_end = 1440 + 88 + 8,
+		.htotal = 1440 + 88 + 8 + 57,
+		.vdisplay = 3216,
+		.vsync_start = 3216 + 8,
+		.vsync_end = 3216 + 8 + 8,
+		.vtotal = 3216 + 8 + 8 + 8,
+		.width_mm = 70,
+		.height_mm = 156,
+		.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
+	},
+	{
+		.name = "1440x3216x60",
+		.clock = (1440 + 88 + 8 + 56) * (3216 + 8 + 8 + 8) * 60 / 1000,
+		.hdisplay = 1440,
+		.hsync_start = 1440 + 88,
+		.hsync_end = 1440 + 88 + 8,
+		.htotal = 1440 + 88 + 8 + 56,
+		.vdisplay = 3216,
+		.vsync_start = 3216 + 8,
+		.vsync_end = 3216 + 8 + 8,
+		.vtotal = 3216 + 8 + 8 + 8,
+		.width_mm = 70,
+		.height_mm = 156,
+		.type = DRM_MODE_TYPE_DRIVER,
+	},
+	{
+		.name = "1080x2412x120",
 		.clock = (1080 + 64 + 8 + 50) * (2412 + 2 + 2 + 8) * 120 / 1000,
 		.hdisplay = 1080,
 		.hsync_start = 1080 + 64,
@@ -513,9 +576,10 @@ static const struct drm_display_mode amb670yf01_modes[] = {
 		.vtotal = 2412 + 2 + 2 + 8,
 		.width_mm = 70,
 		.height_mm = 156,
-		.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
+		.type = DRM_MODE_TYPE_DRIVER,
 	},
 	{
+		.name = "1080x2412x60",
 		.clock = (1080 + 64 + 8 + 48) * (2412 + 2 + 2 + 8) * 60 / 1000,
 		.hdisplay = 1080,
 		.hsync_start = 1080 + 64,
@@ -658,6 +722,39 @@ int amb670yf01_set_refresh_120(bool enabled)
 }
 EXPORT_SYMBOL_GPL(amb670yf01_set_refresh_120);
 
+/* Slices and lane rate, the resolution only changes while the panel is off. */
+static void amb670yf01_set_resolution(struct amb670yf01 *ctx, bool wqhd)
+{
+	ctx->wqhd = wqhd;
+	ctx->dsc.slice_width = wqhd ? 720 : 540;
+	ctx->dsc.slice_height = wqhd ? 24 : 36;
+	ctx->dsc.first_line_bpg_offset = wqhd ? 13 : 14;
+	ctx->dsi->hs_rate = wqhd ? 1372000000 : 825600000;
+}
+
+/* Prepares the panel for a mode set, returns the lane rate or an error. */
+long amb670yf01_set_mode(const struct drm_display_mode *mode)
+{
+	struct amb670yf01 *ctx = amb670yf01_get();
+	long ret;
+
+	if (!ctx)
+		return -ENODEV;
+
+	mutex_lock(&ctx->lock);
+	if (ctx->ready) {
+		ret = -EBUSY;
+	} else {
+		amb670yf01_set_resolution(ctx, mode->hdisplay == 1440);
+		ctx->refresh_120hz = drm_mode_vrefresh(mode) > 60;
+		ret = ctx->dsi->hs_rate;
+	}
+	mutex_unlock(&ctx->lock);
+	put_device(&ctx->dsi->dev);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(amb670yf01_set_mode);
+
 int amb670yf01_set_hbm(bool on)
 {
 	struct amb670yf01 *ctx = amb670yf01_get();
@@ -798,22 +895,19 @@ static int amb670yf01_probe(struct mipi_dsi_device *dsi)
 
 	dsi->lanes = 4;
 	dsi->format = MIPI_DSI_FMT_RGB888;
-	dsi->hs_rate = 825600000;
 	dsi->mode_flags = MIPI_DSI_MODE_NO_EOT_PACKET |
 			  MIPI_DSI_CLOCK_NON_CONTINUOUS |
 			  MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT |
 			  MIPI_DSI_MODE_DSC_SCR1;
 
-	/* 10 bpc source at 8 bpp, two 540x36 slices per line. */
+	/* 10 bpc source at 8 bpp, two slices per line. */
 	ctx->dsc.dsc_version_major = 1;
 	ctx->dsc.dsc_version_minor = 1;
-	ctx->dsc.slice_height = 36;
-	ctx->dsc.slice_width = 540;
+	amb670yf01_set_resolution(ctx, true);
 	ctx->dsc.slice_count = 2;
 	ctx->dsc.bits_per_component = 10;
 	ctx->dsc.bits_per_pixel = 8 << 4;
 	ctx->dsc.block_pred_enable = true;
-	ctx->dsc.first_line_bpg_offset = 14;
 	dsi->dsc = &ctx->dsc;
 
 	ctx->panel.prepare_prev_first = true;

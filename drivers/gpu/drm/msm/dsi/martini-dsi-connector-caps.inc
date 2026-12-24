@@ -32,6 +32,14 @@ static int martini_dsi_add_blob(struct drm_connector *connector,
 	return 0;
 }
 
+struct martini_dsi_mode_caps {
+	const char *name;
+	unsigned long bit_clk_rate;
+	u32 transfer_time_us;
+	/* Bit mask of the modes in this list that need no full mode set. */
+	u32 seamless;
+};
+
 struct martini_dsi_panel_caps {
 	const char *compatible;
 	const char *name;
@@ -39,6 +47,17 @@ struct martini_dsi_panel_caps {
 	u32 transfer_time_us;
 	/* struct drm_panel_hdr_properties: enabled, WRGB x/y, peak, blackness */
 	u32 hdr[11];
+	/* For panels with several modes, the names match those of the panel. */
+	const struct martini_dsi_mode_caps *modes;
+	int num_modes;
+};
+
+/* In the order the connector lists them. */
+static const struct martini_dsi_mode_caps amb670yf01_mode_caps[] = {
+	{ "1440x3216x120", 1372000000, 7700, BIT(0) | BIT(1) },
+	{ "1440x3216x60", 1372000000, 7700, BIT(0) | BIT(1) },
+	{ "1080x2412x120", 825600000, 6000, BIT(2) | BIT(3) },
+	{ "1080x2412x60", 825600000, 6000, BIT(2) | BIT(3) },
 };
 
 static const struct martini_dsi_panel_caps martini_dsi_panels[] = {
@@ -55,6 +74,8 @@ static const struct martini_dsi_panel_caps martini_dsi_panels[] = {
 		.transfer_time_us = 6000,
 		.hdr = { 1, 15635, 16450, 34000, 16000, 13250, 34500,
 			 7500, 3000, 5400000, 2000 },
+		.modes = amb670yf01_mode_caps,
+		.num_modes = ARRAY_SIZE(amb670yf01_mode_caps),
 	},
 };
 
@@ -79,8 +100,8 @@ static int martini_dsi_add_connector_caps(struct msm_dsi *dsi,
 	struct drm_dsc_config *dsc;
 	struct drm_display_mode mode = { };
 	struct drm_property *property;
-	char caps[256];
-	int len, ret;
+	char caps[768];
+	int i, len, ret;
 
 	if (!of_machine_is_compatible("oplus,sm8350") ||
 	    dsi->id != DSI_0 || connector->connector_type != DRM_MODE_CONNECTOR_DSI)
@@ -101,7 +122,21 @@ static int martini_dsi_add_connector_caps(struct msm_dsi *dsi,
 	 * Use the same mode name as the panel's fixed-mode helper.
 	 */
 	dsc = msm_dsi_get_dsc_config(dsi);
-	if (msm_dsi_is_cmd_mode(dsi) && dsc && dsc->pic_width == 1080 &&
+	if (caps_info->num_modes) {
+		for (i = 0, len = 0; i < caps_info->num_modes; i++)
+			len += scnprintf(caps + len, sizeof(caps) - len,
+					 "mode_name=%s\nbit_clk_rate=%lu\n"
+					 "topology=sde_dualpipe_dscmerge\n"
+					 "mdp_transfer_time_us=%u\n"
+					 "allowed_mode_switch=%u\n",
+					 caps_info->modes[i].name,
+					 caps_info->modes[i].bit_clk_rate,
+					 caps_info->modes[i].transfer_time_us,
+					 caps_info->modes[i].seamless);
+		ret = martini_dsi_add_blob(connector, "mode_properties", caps, len);
+		if (ret)
+			return ret;
+	} else if (msm_dsi_is_cmd_mode(dsi) && dsc && dsc->pic_width == 1080 &&
 	    dsc->slice_count == 2) {
 		mode.hdisplay = dsc->pic_width;
 		mode.vdisplay = dsc->pic_height;

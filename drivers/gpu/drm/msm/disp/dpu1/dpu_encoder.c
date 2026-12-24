@@ -2099,13 +2099,15 @@ static void dpu_encoder_prep_dsc(struct dpu_encoder_virt *dpu_enc,
 
 	/* The stock SM8350 hard DSC encoder needs four initial lines with
 	 * two 540-pixel slices merged into the AMS662ZS01 or AMB670YF01
-	 * command stream.
+	 * command stream, and three with the 720-pixel ones of the latter.
 	 */
-	if (num_dsc == 2 && intf_ip_w == 1080 && enc_ip_w == 540 &&
-	    dsc->slice_count == 2 && dsc->slice_width == 540 &&
+	if (num_dsc == 2 && enc_ip_w == dsc->slice_width &&
+	    dsc->slice_count == 2 &&
 	    ((dsc->slice_height == 30 && dsc->pic_height == 2400 &&
 	      dsc->bits_per_component == 8) ||
 	     (dsc->slice_height == 36 && dsc->pic_height == 2412 &&
+	      dsc->bits_per_component == 10) ||
+	     (dsc->slice_height == 24 && dsc->pic_height == 3216 &&
 	      dsc->bits_per_component == 10)) &&
 	    dsc->bits_per_pixel == (8 << 4) &&
 	    enc_master->intf_mode == INTF_MODE_CMD &&
@@ -2113,14 +2115,14 @@ static void dpu_encoder_prep_dsc(struct dpu_encoder_virt *dpu_enc,
 	    of_machine_is_compatible("oplus,sm8350")) {
 		static atomic_t trace_budget = ATOMIC_INIT(12);
 
-		/* The vendor hard DSC latency is 1717 pixels for this mode. */
+		/* The vendor hard DSC latency: 1717 pixels at 540, 1897 at 720. */
 		if (dsc->dsc_version_minor == 1 && dsc->initial_xmit_delay == 512 &&
-		    dsc->slice_chunk_size == 540 && dsc->convert_rgb &&
+		    dsc->slice_chunk_size == dsc->slice_width && dsc->convert_rgb &&
 		    !dsc->native_422 && !dsc->native_420) {
 			if (atomic_dec_if_positive(&trace_budget) >= 0)
-				pr_alert("martini_dsc_initial_lines calculated=%u applied=4\n",
-					 initial_lines);
-			initial_lines = 4;
+				pr_alert("martini_dsc_initial_lines calculated=%u applied=%u\n",
+					 initial_lines, dsc->slice_width == 720 ? 3 : 4);
+			initial_lines = dsc->slice_width == 720 ? 3 : 4;
 		}
 	}
 
