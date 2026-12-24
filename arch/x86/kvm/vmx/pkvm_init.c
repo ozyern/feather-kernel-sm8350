@@ -484,6 +484,16 @@ static __init int pkvm_setup_per_cpu(int cpu)
 	return 0;
 }
 
+static bool mitigate_eibrs_pbrsb(void)
+{
+	/*
+	 * Make sure FILL_RETURN_BUFFER in vmx/vmenter.S has been patched
+	 * to fill RSB after vmexit.
+	 */
+	return boot_cpu_has(X86_FEATURE_RSB_VMEXIT_LITE) ||
+	       boot_cpu_has(X86_FEATURE_RSB_VMEXIT);
+}
+
 static bool mitigate_spectre_v2(struct cpuinfo_x86 *c)
 {
 	u64 spec_ctrl = SPEC_CTRL_IBRS;
@@ -497,8 +507,8 @@ static bool mitigate_spectre_v2(struct cpuinfo_x86 *c)
 		return false;
 
 	if (boot_cpu_has_bug(X86_BUG_EIBRS_PBRSB)) {
-		/* Fill RSB after vmexit */
-		set_cpu_cap(&pkvm_sym(boot_cpu_data), X86_FEATURE_RSB_VMEXIT_LITE);
+		if (!mitigate_eibrs_pbrsb())
+			return false;
 
 		clear_bit(X86_BUG_EIBRS_PBRSB, (unsigned long *)c->x86_capability);
 		pr_info("mitigated eibrs_pbrsb when mitigating spectre_v2\n");
@@ -577,21 +587,16 @@ static bool mitigate_bhi(void)
 	return true;
 }
 
-static bool mitigate_eibrs_pbrsb(void)
-{
-	/* Fill RSB after vmexit */
-	set_cpu_cap(&pkvm_sym(boot_cpu_data), X86_FEATURE_RSB_VMEXIT_LITE);
-
-	return true;
-}
-
 static bool mitigate_rfds(void)
 {
 	if (!(x86_read_arch_cap_msr() & ARCH_CAP_RFDS_CLEAR))
 		return false;
 
-	set_cpu_cap(&pkvm_sym(boot_cpu_data), X86_FEATURE_CLEAR_CPU_BUF);
-	return true;
+	/*
+	 * Make sure CLEAR_CPU_BUFFERS has been patched to clear CPU register file
+	 * via VERW.
+	 */
+	return boot_cpu_has(X86_FEATURE_CLEAR_CPU_BUF);
 }
 
 static bool mitigate_vmscape(struct cpuinfo_x86 *c)
@@ -645,7 +650,7 @@ static bool mitigate_vmscape(struct cpuinfo_x86 *c)
  * Set SPEC_CTRL_BHI_DIS_S in spec ctrl MSR to mitigate BHI bug.
  *
  * 7) X86_BUG_EIBRS_PBRSB.
- * Fill RSB after vmexit.
+ * Requires SW sequence to fill RSB after vmexit.
  *
  * 8) X86_BUG_RFDS.
  * Requires ARCH_CAP_RFDS_CLEAR to clears CPU register file via VERW.
@@ -658,6 +663,11 @@ static bool mitigate_vmscape(struct cpuinfo_x86 *c)
  * this bug will be mitigated. Thus perform IBPB before switching from a guest
  * to the host to mitigate this bug. So the mitigation is the same with
  * X86_BUG_SPECTRE_V2_USER.
+ *
+ * 10) RAPL energy reporting side channel.
+ * Not an X86_BUG_* flag, thus not listed in the possible_cpu_bugs[]. Enable
+ * IA32_MISC_PACKAGE_CTLS.ENERGY_FILTERING_ENABLE on each package to mitigate.
+ * See mitigate_rapl_side_channel().
  *
  * Note: Beyond the above mitigations, the pKVM hypervisor also supports boot
  * time retpoline/rethunk patching to mitigate certain older CPU bugs (not
@@ -741,6 +751,98 @@ static unsigned long possible_cpu_bugs[] = {
 	X86_BUG_VMSCAPE,
 };
 
+enum energy_filtering_state {
+	ENERGY_FILTERING_FAILED,
+	ENERGY_FILTERING_UNSUPPORTED,
+	ENERGY_FILTERING_ENABLED,
+};
+
+static void enable_energy_filtering(void *data)
+{
+	enum energy_filtering_state *state = data;
+	u64 arch_cap = 0, ctls = 0;
+
+	/*
+	 * If the IA32_ARCH_CAPABILITIES bit enumerates the
+	 * IA32_MISC_PACKAGE_CTLS.ENERGY_FILTERING_ENABLE bit then the package
+	 * is affected by RAPL side-channel and the mitigation is needed. Check
+	 * it on the local CPU instead of relying on the enumeration of the
+	 * boot CPU.
+	 */
+	if (rdmsrq_safe(MSR_IA32_ARCH_CAPABILITIES, &arch_cap) ||
+	    !(arch_cap & ARCH_CAP_ENERGY_FILTERING_CTL)) {
+		*state = ENERGY_FILTERING_UNSUPPORTED;
+		return;
+	}
+
+	*state = ENERGY_FILTERING_FAILED;
+
+	if (rdmsrq_safe(MSR_IA32_MISC_PACKAGE_CTLS, &ctls))
+		return;
+
+	if (!(ctls & MISC_PACKAGE_CTLS_ENERGY_FILTERING_EN)) {
+		if (wrmsrq_safe(MSR_IA32_MISC_PACKAGE_CTLS,
+				ctls | MISC_PACKAGE_CTLS_ENERGY_FILTERING_EN))
+			return;
+
+		/* Read it back to verify */
+		if (rdmsrq_safe(MSR_IA32_MISC_PACKAGE_CTLS, &ctls))
+			return;
+	}
+
+	if (ctls & MISC_PACKAGE_CTLS_ENERGY_FILTERING_EN)
+		*state = ENERGY_FILTERING_ENABLED;
+}
+
+/*
+ * RAPL energy reporting may allow the untrusted host to infer secrets processed
+ * by the pKVM hypervisor or the protected VMs via power analysis. Mitigate it
+ * by enabling the RAPL energy filtering. This is a one-way switch, so the host
+ * cannot disable it after being deprivileged.
+ *
+ * IA32_MISC_PACKAGE_CTLS is package scoped, so detect and enable the filtering
+ * on the first online CPU of each package. Keep going if it fails on some
+ * package, so that as many packages as possible are filtered.
+ *
+ * Only online CPUs are covered. This is fine as pKVM requires all the possible
+ * CPUs to be online, otherwise deprivileging the host fails. As this runs as
+ * an initcall before the user space starts, no CPU can be onlined before
+ * deprivileging the host.
+ *
+ * With the filtering enabled, the average power will remain accurate but the
+ * real-time/instantaneous power will have added noise.
+ */
+static int mitigate_rapl_side_channel(void)
+{
+	int cpu, err = 0, mitigated = 0;
+
+	for_each_online_cpu(cpu) {
+		enum energy_filtering_state state = ENERGY_FILTERING_FAILED;
+		int ret;
+
+		if (cpu != cpumask_first(topology_core_cpumask(cpu)))
+			continue;
+
+		ret = smp_call_function_single(cpu, enable_energy_filtering,
+					       &state, 1);
+		if (ret || state == ENERGY_FILTERING_FAILED) {
+			err = ret ? ret : -EOPNOTSUPP;
+			pr_err("RAPL energy filtering failed on package %d (CPU%d), err: %d\n",
+			       topology_physical_package_id(cpu), cpu, err);
+		} else if (state == ENERGY_FILTERING_UNSUPPORTED) {
+			pr_info("package %d doesn't have RAPL side-channel\n",
+				topology_physical_package_id(cpu));
+		} else {
+			mitigated++;
+		}
+	}
+
+	if (!err && mitigated)
+		pr_info("mitigated RAPL side channel\n");
+
+	return err;
+}
+
 static int pkvm_mitigate_cpu_bugs(void)
 {
 	struct cpuinfo_x86 c = boot_cpu_data;
@@ -751,6 +853,17 @@ static int pkvm_mitigate_cpu_bugs(void)
 
 	for_each_set_bit(i, (unsigned long *)&c.x86_capability[NCAPINTS], NBUGINTS * 32) {
 		pr_err("unmitigated cpu bug %s\n", x86_bug_flags[i]);
+		unmitigated_cpu_bugs++;
+	}
+
+	/*
+	 * The RAPL side channel mitigation is a one-way switch and cannot be
+	 * undone without a reset. If the pKVM initialization fails afterwards,
+	 * the host keeps running natively with the mitigation enabled until
+	 * reboot, although it no longer protects anything.
+	 */
+	if (mitigate_rapl_side_channel()) {
+		pr_err("unmitigated RAPL side channel\n");
 		unmitigated_cpu_bugs++;
 	}
 

@@ -31,6 +31,11 @@
 #define TCM_IDENTIFY 0x02
 #define TCM_APP_INFO 0x20
 #define TCM_SET_DYNAMIC_CONFIG 0x24
+/* Header, a two contact report in the vendor layout and the padding byte. */
+#define TCM_TOUCH_READ_SIZE 36
+/* Damaged reports in a row before the controller is reset. */
+#define S3908_MAX_BAD_REPORTS 50
+#define S3908_RECOVERY_TRIES 5
 #define TCM_SET_REPORT_CONFIG 0x26
 #define TCM_GET_REPORT_CONFIG 0x25
 #define TCM_ENABLE_REPORT 0x05
@@ -63,6 +68,7 @@ struct s3908 {
 	u8 command;
 	u8 firmware_mode;
 	u16 length, max_write, max_x, max_y, max_objects;
+	unsigned int min_read, bad_reports;
 	bool identified;
 	bool stopping;
 	bool irq_stopped;
@@ -283,7 +289,7 @@ static int s3908_recv(struct s3908 *ts)
 	}
 	if (ts->rx[total - 1] != TCM_PADDING)
 		return -EPROTO;
-	ts->read_size = clamp(total, (unsigned int)TCM_MIN_READ_SIZE,
+	ts->read_size = clamp(total, max_t(unsigned int, ts->min_read, TCM_MIN_READ_SIZE),
 			      (unsigned int)TCM_MAX_READ_SIZE);
 	return 0;
 }
@@ -315,7 +321,7 @@ static int s3908_wait_identify_report(struct s3908 *ts)
 	do {
 		ret = s3908_recv(ts);
 		/* The I2C target can answer before it queues its reset report. */
-		if (ret && ret != -EAGAIN && ret != -ENOMSG)
+		if (ret && ret != -EAGAIN && ret != -ENOMSG && ret != -EPROTO)
 			return ret;
 		if (!ret && ts->code == TCM_IDENTIFY_REPORT)
 			return s3908_cache_identify(ts);
@@ -354,7 +360,7 @@ static int s3908_command(struct s3908 *ts, u8 cmd, const u8 *payload, size_t len
 	do {
 		usleep_range(1000, 2000);
 		ret = s3908_recv(ts);
-		if (ret == -EAGAIN || ret == -ENOMSG)
+		if (ret == -EAGAIN || ret == -ENOMSG || ret == -EPROTO)
 			continue;
 		if (ret)
 			return ret;
@@ -574,12 +580,20 @@ static int s3908_configure(struct s3908 *ts)
 		}
 	}
 	martini_tp_proc_init(ts);
+	/*
+	 * The controller may replace a report between the two reads that a longer
+	 * one takes. Read a usual report at once.
+	 */
+	ts->min_read = TCM_TOUCH_READ_SIZE;
+	ts->read_size = TCM_TOUCH_READ_SIZE;
 	return 0;
 }
 
 static void s3908_reset(struct s3908 *ts)
 {
 	ts->read_size = TCM_MIN_READ_SIZE;
+	ts->min_read = TCM_MIN_READ_SIZE;
+	ts->bad_reports = 0;
 	ts->max_write = 0;
 	ts->firmware_mode = 0;
 	ts->identified = false;
@@ -592,14 +606,19 @@ static void s3908_reset(struct s3908 *ts)
 static void s3908_recover(struct work_struct *work)
 {
 	struct s3908 *ts = container_of(work, struct s3908, recovery);
-	int ret;
+	int ret, i;
 
 	mutex_lock(&ts->lock);
 	if (ts->stopping)
 		goto out;
 	s3908_release_contacts(ts);
-	s3908_reset(ts);
-	ret = s3908_configure(ts);
+	for (i = 0; i < S3908_RECOVERY_TRIES; i++) {
+		s3908_reset(ts);
+		ret = s3908_configure(ts);
+		if (!ret)
+			break;
+		msleep(50);
+	}
 	if (ret) {
 		dev_err(&ts->client->dev, "TCM recovery failed: %d\n", ret);
 		goto out;
@@ -620,7 +639,9 @@ static irqreturn_t s3908_irq(int irq, void *data)
 	ret = s3908_recv(ts);
 	if (ret == -EAGAIN)
 		goto out;
-	if (ret || ts->code == TCM_IDENTIFY_REPORT)
+	if (ret)
+		goto bad;
+	if (ts->code == TCM_IDENTIFY_REPORT)
 		goto recover;
 	if (ts->code != TCM_TOUCH_REPORT)
 		goto out;
@@ -632,19 +653,33 @@ static irqreturn_t s3908_irq(int irq, void *data)
 		ret = s3908_decode_contacts(ts->rx + 4, ts->length, ts->max_objects,
 					    ts->max_x, ts->max_y, contacts);
 	if (ret < 0)
-		goto recover;
+		goto bad;
+	ts->bad_reports = 0;
 	for (i = 0; i < ret; i++) {
 		struct s3908_contact *c = &contacts[i];
 		bool active = c->classification == 1 || c->classification == 2;
 
 		input_mt_slot(ts->input, c->slot);
 		input_mt_report_slot_state(ts->input, MT_TOOL_FINGER, active);
-		if (active)
-			touchscreen_report_pos(ts->input, &ts->prop, c->x, c->y, true);
+		if (!active)
+			continue;
+		touchscreen_report_pos(ts->input, &ts->prop, c->x, c->y, true);
+		if (ts->stock_layout)
+			input_report_abs(ts->input, ABS_MT_TOUCH_MAJOR,
+					 clamp_t(u16, c->major, 1, 255));
 	}
 	input_mt_sync_frame(ts->input);
 	input_sync(ts->input);
 	goto out;
+bad:
+	/* The next report has the full state again, a reset loses the touch. */
+	if (++ts->bad_reports < S3908_MAX_BAD_REPORTS) {
+		dev_dbg_ratelimited(&ts->client->dev, "skip report: %d, code %#x, %u bytes\n",
+				    ret, ts->code, ts->length);
+		if (ret != -EPROTO && ret != -ENOMSG)
+			usleep_range(1000, 2000);
+		goto out;
+	}
 recover:
 	dev_warn_ratelimited(&ts->client->dev, "TCM reset/report error: %d, code %#x\n",
 			     ret, ts->code);
@@ -730,10 +765,13 @@ static int s3908_probe(struct i2c_client *client)
 	input = devm_input_allocate_device(dev);
 	if (!input)
 		return -ENOMEM;
-	input->name = "Synaptics S3908";
+	/* Name of the vendor driver, the ROM looks for it. */
+	input->name = "touchpanel";
 	input->id.bustype = BUS_I2C;
 	input_set_abs_params(input, ABS_MT_POSITION_X, 0, ts->max_x, 0, 0);
 	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, ts->max_y, 0, 0);
+	if (ts->stock_layout)
+		input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
 	touchscreen_parse_properties(input, true, &ts->prop);
 	ret = input_mt_init_slots(input, ts->max_objects, INPUT_MT_DIRECT | INPUT_MT_DROP_UNUSED);
 	trace_s3908_probe_stage("init-slots", ret, client->irq, 0, 0, 0, 0);

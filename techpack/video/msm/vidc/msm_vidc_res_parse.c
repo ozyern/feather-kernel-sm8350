@@ -772,7 +772,6 @@ int read_platform_resources_from_drv_data(
 
 	res->sw_power_collapsible = find_key_value(platform_data,
 			"qcom,sw-power-collapse");
-	res->sw_power_collapsible = false;
 
 	res->never_unload_fw =  find_key_value(platform_data,
 			"qcom,never-unload-fw");

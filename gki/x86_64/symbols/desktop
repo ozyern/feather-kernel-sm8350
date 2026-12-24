@@ -115,8 +115,10 @@
   amd_get_boost_ratio_numerator
   android_rvh_probe_register
   anon_inode_getfd
+  anon_inode_getfile
   arc4_crypt
   arc4_setkey
+  arch_scale_cpu_capacity
   arch_set_max_freq_ratio
   _atomic_dec_and_lock
   atomic_notifier_chain_register
@@ -126,6 +128,7 @@
   auxiliary_device_init
   __auxiliary_driver_register
   auxiliary_driver_unregister
+  available_idle_cpu
   backlight_device_get_by_name
   backlight_device_register
   backlight_device_unregister
@@ -215,6 +218,7 @@
   build_skb
   bus_find_device
   bus_for_each_dev
+  bus_get_dev_root
   bus_register
   bus_register_notifier
   bus_unregister
@@ -332,8 +336,11 @@
   _copy_to_iter
   _copy_to_user
   cppc_get_perf_caps
+  __cpu_active_mask
   cpu_bit_bitmap
+  cpu_busy_with_softirqs
   cpu_core_map
+  cpu_die_map
   cpufreq_cpu_get
   cpufreq_cpu_get_raw
   cpufreq_cpu_put
@@ -359,6 +366,7 @@
   cpu_sibling_map
   cpus_read_lock
   cpus_read_unlock
+  cpu_subsys
   crc16
   crc32_be
   crc32_le
@@ -449,6 +457,7 @@
   __dev_fwnode_const
   __dev_get_by_index
   dev_get_by_index
+  dev_get_by_name
   dev_get_regmap
   dev_get_stats
   dev_get_tstats64
@@ -517,6 +526,8 @@
   devm_gpiod_get
   devm_gpiod_get_index
   devm_gpiod_get_optional
+  devm_hwmon_device_register_with_groups
+  devm_hwmon_device_register_with_info
   devm_i2c_new_dummy_device
   devm_iio_device_alloc
   __devm_iio_device_register
@@ -577,6 +588,7 @@
   __devm_spi_alloc_controller
   devm_spi_mem_dirmap_create
   devm_spi_register_controller
+  devm_thermal_of_cooling_device_register
   __devm_v4l2_sensor_clk_get
   _dev_notice
   dev_open
@@ -593,6 +605,7 @@
   devres_destroy
   devres_find
   devres_free
+  dev_set_mtu
   dev_set_name
   dev_set_threaded
   dev_trans_start
@@ -1129,6 +1142,8 @@
   fasync_helper
   faux_device_create
   faux_device_destroy
+  fd_install
+  fget
   fileattr_fill_flags
   filemap_fault
   filemap_fdatawrite
@@ -1282,6 +1297,7 @@
   get_random_u64
   get_random_u8
   get_tree_bdev
+  get_unused_fd_flags
   __get_user_1
   __get_user_4
   __get_user_8
@@ -1389,6 +1405,7 @@
   hid_safe_input_report
   hid_unregister_driver
   hmm_range_fault
+  housekeeping_cpumask
   hrtimer_active
   hrtimer_cancel
   hrtimer_cb_get_time
@@ -1947,11 +1964,14 @@
   neigh_destroy
   __netdev_alloc_frag_align
   __netdev_alloc_skb
+  netdev_core_stats_inc
   netdev_err
   netdev_info
   netdev_printk
   netdev_reset_tc
   netdev_rss_key_fill
+  netdev_rx_handler_register
+  netdev_rx_handler_unregister
   netdev_set_default_ethtool_ops
   netdev_set_num_tc
   netdev_set_tc_queue
@@ -2021,6 +2041,7 @@
   nvmem_cell_read
   nvmem_register
   nvmem_unregister
+  object_is_on_stack
   of_alias_get_id
   of_clk_add_hw_provider
   of_clk_del_provider
@@ -2031,6 +2052,7 @@
   of_device_is_compatible
   of_dma_controller_free
   of_dma_controller_register
+  of_find_node_opts_by_path
   of_find_property
   of_fwnode_ops
   of_get_child_by_name
@@ -2369,6 +2391,7 @@
   __put_net
   __put_task_struct
   __put_task_struct_rcu_cb
+  put_unused_fd
   __put_user_1
   __put_user_4
   __put_user_8
@@ -2532,6 +2555,7 @@
   sched_set_fifo
   sched_set_fifo_low
   schedule
+  schedule_hrtimeout_range_clock
   schedule_timeout
   schedule_timeout_interruptible
   schedule_timeout_uninterruptible
@@ -2622,6 +2646,7 @@
   security_sock_graft
   seq_buf_printf
   seq_escape_mem
+  seq_hex_dump
   seq_lseek
   seq_open
   __seq_open_private
@@ -2654,7 +2679,10 @@
   setattr_prepare
   set_capacity
   set_default_d_op
+  set_disk_ro
   set_freezable
+  set_memory_decrypted
+  set_memory_encrypted
   set_memory_uc
   set_memory_wb
   set_nlink
@@ -3025,6 +3053,8 @@
   sscanf
   __stack_chk_fail
   start_tty
+  static_key_disable
+  static_key_enable
   static_key_slow_dec
   static_key_slow_inc
   stop_tty
@@ -3169,7 +3199,10 @@
   trace_event_raw_init
   trace_event_reg
   trace_handle_return
+  __traceiter_android_rvh_find_lowest_rq
+  __traceiter_android_rvh_get_nohz_timer_target
   __traceiter_android_rvh_iommu_limit_align_shift
+  __traceiter_android_rvh_select_task_rq_rt
   __traceiter_android_vh_ttm_pool_alloc_max_page_order
   __traceiter_android_vh_ttm_pool_alloc_page_flags
   __traceiter_gpu_mem_total
@@ -3181,7 +3214,10 @@
   __traceiter_write_msr
   __traceiter_xdp_exception
   trace_output_call
+  __tracepoint_android_rvh_find_lowest_rq
+  __tracepoint_android_rvh_get_nohz_timer_target
   __tracepoint_android_rvh_iommu_limit_align_shift
+  __tracepoint_android_rvh_select_task_rq_rt
   __tracepoint_android_vh_ttm_pool_alloc_max_page_order
   __tracepoint_android_vh_ttm_pool_alloc_page_flags
   __tracepoint_gpu_mem_total
@@ -3345,6 +3381,7 @@
   typec_unregister_plug
   typec_unregister_port
   uart_read_port_properties
+  uclamp_eff_value
   ucs2_strnlen
   ucsi_create
   ucsi_destroy
@@ -3353,6 +3390,7 @@
   ucsi_register
   ucsi_resume
   ucsi_set_drvdata
+  ucsi_suspend
   ucsi_sync_control_common
   ucsi_unregister
   __udelay
@@ -3710,6 +3748,7 @@
   woken_wake_function
   writeback_iter
   wrmsr_on_cpu
+  wrmsrq_on_cpu
   wrmsr_safe_on_cpu
   wrmsr_safe_regs_on_cpu
   wwan_create_port
@@ -3786,6 +3825,7 @@
   xt_register_match
   xt_register_template
   xt_unregister_match
+  xt_unregister_table_pre_exit
   xt_unregister_template
   yield
   zlib_inflate

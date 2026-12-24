@@ -291,6 +291,7 @@ irqreturn_t cam_cci_irq(int irq_num, void *data)
 			base + CCI_RESET_CMD_ADDR);
 	}
 	if (irq_status0 & CCI_IRQ_STATUS_0_I2C_M0_ERROR_BMSK) {
+		WRITE_ONCE(cci_dev->cci_master_info[MASTER_0].reset_pending, true);
 		cci_dev->cci_master_info[MASTER_0].status = -EINVAL;
 		if (irq_status0 & CCI_IRQ_STATUS_0_I2C_M0_Q0_NACK_ERROR_BMSK) {
 			CAM_ERR(CAM_CCI,
@@ -323,6 +324,7 @@ irqreturn_t cam_cci_irq(int irq_num, void *data)
 		cam_io_w_mb(CCI_M0_RESET_RMSK, base + CCI_RESET_CMD_ADDR);
 	}
 	if (irq_status0 & CCI_IRQ_STATUS_0_I2C_M1_ERROR_BMSK) {
+		WRITE_ONCE(cci_dev->cci_master_info[MASTER_1].reset_pending, true);
 		cci_dev->cci_master_info[MASTER_1].status = -EINVAL;
 		if (irq_status0 & CCI_IRQ_STATUS_0_I2C_M1_Q0_NACK_ERROR_BMSK) {
 			CAM_ERR(CAM_CCI,

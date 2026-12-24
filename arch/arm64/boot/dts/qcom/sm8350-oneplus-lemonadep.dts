@@ -91,6 +91,40 @@
 	regulator-always-on;
 };
 
+&{/soc@0/pinctrl@f100000} {
+	laser_active: laser-active-state {
+		pins = "gpio99";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	laser_suspend: laser-suspend-state {
+		pins = "gpio99";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-down;
+		output-low;
+	};
+};
+
+&{/soc@0/geniqup@9c0000/i2c@990000} {
+	/* The touch controller sends up to 600 reports a second. */
+	clock-frequency = <400000>;
+
+	/* Laser autofocus, supplied by pm8008i_l3. */
+	tof8801@41 {
+		compatible = "ams,tof8801";
+		reg = <0x41>;
+		tof,tof_poll_period = <10>;
+		enable-gpios = <0x39 126 0>;
+		irq-gpios = <0x39 99 0>;
+		pinctrl-names = "laser_default", "laser_suspend";
+		pinctrl-0 = <&laser_active>;
+		pinctrl-1 = <&laser_suspend>;
+	};
+};
+
 &{/soc@0/geniqup@9c0000/i2c@990000/touchscreen@4b} {
 	vio-supply = <&touch_vio>;
 	vdd-supply = <&touch_vdd>;

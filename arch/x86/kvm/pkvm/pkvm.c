@@ -2201,6 +2201,12 @@ void pkvm_handle_host_hypercall(struct kvm_vcpu *vcpu)
 					      pkvm_hc_input2(vcpu),
 					      pkvm_hc_input3(vcpu));
 		break;
+	case __pkvm__iommu_domain_flush:
+		ret = pkvm_iommu_domain_flush(pkvm_hc_input1(vcpu),
+					      pkvm_hc_input2(vcpu),
+					      pkvm_hc_input3(vcpu),
+					      pkvm_hc_input4(vcpu));
+		break;
 	case __pkvm__iommu_modify_irte:
 		ret = pkvm_iommu_modify_irte(&in.iommu_modify_irte.data);
 		break;
@@ -2269,6 +2275,17 @@ void pkvm_udelay(unsigned int usecs)
 int pkvm_x86_vendor_init(struct kvm_x86_init_ops *ops)
 {
 	int r;
+
+	if (boot_cpu_has(X86_FEATURE_SHSTK) || boot_cpu_has(X86_FEATURE_IBT)) {
+		rdmsrq(MSR_IA32_S_CET, kvm_host.s_cet);
+		/*
+		 * Linux doesn't yet support supervisor shadow stacks (SSS), so
+		 * (p)KVM doesn't save/restore the associated MSRs. See
+		 * corresponding comment in kvm_x86_vendor_init().
+		 */
+		if (WARN_ON_ONCE(kvm_host.s_cet & CET_SHSTK_EN))
+			return -EIO;
+	}
 
 	memset(&kvm_caps, 0, sizeof(kvm_caps));
 

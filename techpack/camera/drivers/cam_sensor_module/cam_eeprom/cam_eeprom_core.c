@@ -222,7 +222,11 @@ static int cam_eeprom_power_up(struct cam_eeprom_ctrl_t *e_ctrl,
                 rc = camera_io_init(&(e_ctrl->io_master_info_ois));
                 if (rc) {
                         CAM_ERR(CAM_EEPROM, "cci_init failed");
-                        return -EINVAL;
+                        /* Do not leave the first master and its power on. */
+                        if (e_ctrl->io_master_info.master_type == CCI_MASTER)
+                                camera_io_release(&(e_ctrl->io_master_info));
+                        rc = -EINVAL;
+                        goto cci_failure;
                 }
         }
 #endif

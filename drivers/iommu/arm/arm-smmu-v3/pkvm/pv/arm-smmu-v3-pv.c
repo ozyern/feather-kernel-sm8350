@@ -260,10 +260,10 @@ static void smmu_iotlb_sync(struct kvm_hyp_iommu_domain *domain,
 {
 	size_t size;
 
-	if (!gather->pgsize)
-		return;
-	size = gather->end - gather->start + 1;
-	smmu_tlb_inv_range(domain, gather->start, size,  gather->pgsize, true);
+	if (gather->pgsize) {
+		size = gather->end - gather->start + 1;
+		smmu_tlb_inv_range(domain, gather->start, size,  gather->pgsize, true);
+	}
 
 	smmu_flush_deferred_unuse(smmu_this_cpu_ptr(kvm_smmu_deferred_unuse));
 }
@@ -400,7 +400,7 @@ static void smmu_flush_deferred_unuse(struct kvm_smmu_unmapped *unmapped)
 }
 
 /*
- * This is called just before the PTE is cleared, and before any TLB invalidation.
+ * This is called after the PTE is cleared, but before any TLB invalidation.
  * So, it is not possible to decrement the page count from here as it can still
  * be accessible through DMA.
  * Doint invalidation before this defeats the point of iotlb_gather and issues
@@ -780,6 +780,12 @@ static int smmu_set_identity(pkvm_handle_t iommu, pkvm_handle_t sid,
 	struct arm_smmu_ste *dst;
 	struct arm_smmu_ste ste = {};
 	int ret, i;
+	struct arm_smmu_cmdq_ent cmd = {
+		.opcode = CMDQ_OP_TLBI_S12_VMALL,
+		.tlbi = {
+			.vmid = 0,
+		},
+	};
 
 	if (!smmu)
 		return -ENODEV;
@@ -831,8 +837,11 @@ static int smmu_set_identity(pkvm_handle_t iommu, pkvm_handle_t sid,
 		smmu->idmap_ref--;
 	}
 
-	ret = smmu_sync_ste(smmu, dst->data, sid);
-	WARN_ON(ret);
+	WARN_ON(smmu_sync_ste(smmu, dst->data, sid));
+	/* If last SMMU make sure TLBs are empty. */
+	if (!smmu->idmap_ref)
+		WARN_ON(smmu_send_cmd(smmu, &cmd));
+
 out_unlock:
 	kvm_smmu_unlock(&smmu->common);
 	return ret;
@@ -842,15 +851,17 @@ out_unlock:
 static int smmu_dev_block_dma(pkvm_handle_t iommu, u32 sid, bool is_host2guest)
 {
 	struct hyp_arm_smmu_v3_device_pv *smmu = smmu_id_to_ptr(iommu);
-	static struct arm_smmu_ste *dst;
+	struct arm_smmu_ste *dst;
 	int ret = 0;
-
 
 	if (!smmu)
 		return -ENODEV;
 
 	kvm_smmu_lock(&smmu->common);
 	dst = smmu_get_ste_ptr(&smmu->common, sid);
+	/* If no STE allocated, device is blocked. */
+	if (!dst)
+		goto out_unlock;
 
 	/*
 	 * VFIO will attach the device to a blocking domain, this will make the
@@ -866,24 +877,29 @@ static int smmu_dev_block_dma(pkvm_handle_t iommu, u32 sid, bool is_host2guest)
 			ret = -EINVAL;
 		} else {
 			int i = 0;
+			u64 *cd_table = NULL;
+			size_t cd_sz = 0;
 			u32 cfg = FIELD_GET(STRTAB_STE_0_CFG, le64_to_cpu(dst->data[0]));
 
 			if (cfg == STRTAB_STE_0_CFG_S1_TRANS) {
-				size_t nr_entries, cd_sz;
-				u64 *cd_table;
+				size_t nr_entries;
 
 				cd_table = hyp_phys_to_virt(le64_to_cpu(dst->data[0]) & STRTAB_STE_0_S1CTXPTR_MASK);
 				nr_entries = 1 << FIELD_GET(STRTAB_STE_0_S1CDMAX, le64_to_cpu(dst->data[0]));
 				cd_sz = nr_entries * (CTXDESC_CD_DWORDS << 3);
-				kvm_iommu_reclaim_pages(cd_table, get_order(cd_sz));
 			}
 
-			for (i = 0; i < STRTAB_STE_DWORDS; i++)
-				dst->data[i] = 0;
-			ret = smmu_sync_ste(smmu, dst->data, sid);
+			WRITE_ONCE(dst->data[0], 0);
+			WARN_ON(smmu_sync_ste(smmu, dst->data, sid));
+			for (i = 1; i < STRTAB_STE_DWORDS; i++)
+				WRITE_ONCE(dst->data[i], 0);
+			WARN_ON(smmu_sync_ste(smmu, dst->data, sid));
+			if (cd_table)
+				kvm_iommu_reclaim_pages(cd_table, get_order(cd_sz));
 		}
 	}
 
+out_unlock:
 	kvm_smmu_unlock(&smmu->common);
 	return ret;
 }

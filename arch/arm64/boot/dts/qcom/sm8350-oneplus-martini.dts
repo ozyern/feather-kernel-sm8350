@@ -2109,11 +2109,11 @@
 							};
 
 							dai@8a {
-								reg = <0x8a>;
+								reg = <0x95>;
 							};
 
 							dai@8b {
-								reg = <0x8b>;
+								reg = <0x96>;
 							};
 						};
 
@@ -8624,7 +8624,7 @@
 			link-name = "SLIMBUS_7_RX";
 
 			cpu {
-				sound-dai = <0xeb 0x8a>;
+				sound-dai = <0xeb 0x95>;
 			};
 
 			codec {
@@ -8640,7 +8640,7 @@
 			link-name = "SLIMBUS_7_TX";
 
 			cpu {
-				sound-dai = <0xeb 0x8b>;
+				sound-dai = <0xeb 0x96>;
 			};
 
 			codec {

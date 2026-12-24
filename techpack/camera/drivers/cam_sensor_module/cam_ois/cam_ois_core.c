@@ -1066,6 +1066,10 @@ static int cam_ois_pkt_parse(struct cam_ois_ctrl_t *o_ctrl, void *arg)
 
 pwr_dwn:
 	cam_ois_power_down(o_ctrl);
+#ifdef OPLUS_FEATURE_CAMERA_COMMON
+	/* The delayed power down must not drop the supplies a second time. */
+	o_ctrl->ois_power_state = CAM_OIS_POWER_OFF;
+#endif
 end:
 	cam_common_mem_free(csl_packet);
 put_ref:

@@ -1869,6 +1869,19 @@ int32_t cam_cci_core_cfg(struct v4l2_subdev *sd,
 		return -EINVAL;
 	}
 
+	/*
+	 * The error of an earlier user stays recorded until all users are gone
+	 * and would also reject the next power up. Forget it at that point if
+	 * the reset of the master is over. Transfers hold the same mutex.
+	 */
+	if (cci_ctrl->cmd == MSM_CCI_INIT) {
+		mutex_lock(&cci_dev->init_mutex);
+		if (cci_dev->cci_master_info[master].status < 0 &&
+		    !READ_ONCE(cci_dev->cci_master_info[master].reset_pending))
+			cci_dev->cci_master_info[master].status = 0;
+		mutex_unlock(&cci_dev->init_mutex);
+	}
+
 	if ((cci_dev->cci_master_info[master].status < 0) && (cci_ctrl->cmd != MSM_CCI_RELEASE)) {
 		CAM_WARN(CAM_CCI, "CCI hardware is resetting");
 		return -EAGAIN;

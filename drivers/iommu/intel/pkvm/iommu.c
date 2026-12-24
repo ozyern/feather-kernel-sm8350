@@ -42,7 +42,6 @@ unsigned int iommu_pglvl_mask = IOMMU_PGT_4LEVEL | IOMMU_PGT_5LEVEL;
 u16 satc_devs[PKVM_MAX_SATC_DEVS];
 int nr_satc_devs;
 
-#define PKVM_MAX_IOMMU_NUM	16
 static struct intel_iommu iommus[PKVM_MAX_IOMMU_NUM];
 static int nr_iommus;
 
@@ -85,20 +84,6 @@ struct intel_iommu *iommu_from_phys(unsigned long phys)
 	}
 
 	return NULL;
-}
-
-bool overlaps_iommu_mmio(unsigned long phys, unsigned long size)
-{
-	int i;
-
-	for (i = 0; i < nr_iommus; i++) {
-		struct intel_iommu *iommu = &iommus[i];
-
-		if (phys < (iommu->reg_phys + iommu->reg_size) &&
-		    (phys + size) > iommu->reg_phys)
-			return true;
-	}
-	return false;
 }
 
 static int iommu_direct_mmio_read(struct intel_iommu *iommu, u64 phys,
@@ -871,7 +856,8 @@ int __init prepare_iommu(struct intel_iommu_info *info)
 	if (nr_iommus >= PKVM_MAX_IOMMU_NUM)
 		return -ENOMEM;
 
-	iommu = &iommus[nr_iommus++];
+	iommu = &iommus[nr_iommus];
+	iommu->idx = nr_iommus++;
 	iommu->reg_phys = info->reg_phys;
 	iommu->reg_size = info->reg_size;
 	iommu->cap = info->cap;
@@ -893,13 +879,6 @@ static int iommu_init(struct intel_iommu *iommu)
 		return -EFAULT;
 
 	iommu->reg = __pkvm_va(iommu->reg_phys);
-	ret = pkvm_hyp_mmu_map((unsigned long)iommu->reg, iommu->reg_phys,
-			       iommu->reg_size, (u64)pgprot_val(PAGE_KERNEL_IO_NOCACHE));
-	if (ret) {
-		pkvm_err("iommu%d: failed to map MMIO space in hyp(err=%d)\n",
-			 iommu->seq_id, ret);
-		return ret;
-	}
 
 	ret = pkvm_host_donate_hyp_mmio(iommu->reg_phys, PAGE_ALIGN(iommu->reg_size));
 	if (ret) {
@@ -909,6 +888,7 @@ static int iommu_init(struct intel_iommu *iommu)
 	}
 
 	pkvm_spin_lock_init(&iommu->lock);
+	pkvm_spin_lock_init(&iommu->did_lock);
 
 	pkvm_iommu_pmu_init(iommu);
 

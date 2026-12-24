@@ -5,7 +5,7 @@
 #define S3908_MAX_CONTACTS 10
 
 struct s3908_contact {
-	u16 x, y;
+	u16 x, y, major;
 	u8 slot, classification;
 };
 
@@ -32,8 +32,11 @@ static inline int s3908_decode_contacts(const u8 *data, unsigned int len,
 		c->x = get_unaligned_le16(p + 1);
 		c->y = get_unaligned_le16(p + 3);
 		if (c->slot >= max_objects || c->slot >= S3908_MAX_CONTACTS ||
-		    (used & (1U << c->slot)) || c->x > max_x || c->y > max_y)
+		    (used & (1U << c->slot)))
 			return -EPROTO;
+		/* A contact on the edge may lie just outside. */
+		c->x = min(c->x, max_x);
+		c->y = min(c->y, max_y);
 		used |= 1U << c->slot;
 	}
 	return count;
@@ -75,10 +78,13 @@ static inline int s3908_decode_layout(const u8 *layout, unsigned int layout_len,
 			if (!loop || offset == start)
 				return -EPROTO;
 			if (c.slot >= max_objects || c.slot >= S3908_MAX_CONTACTS ||
-			    (used & (1U << c.slot)) || c.x > max_x || c.y > max_y)
+			    (used & (1U << c.slot)))
 				return -EPROTO;
+			c.x = min(c.x, max_x);
+			c.y = min(c.y, max_y);
 			used |= 1U << c.slot;
 			contacts[count++] = c;
+			c.major = 0;
 			if (count == S3908_MAX_CONTACTS ||
 			    offset + (offset - start) > total)
 				break;
@@ -107,6 +113,10 @@ static inline int s3908_decode_layout(const u8 *layout, unsigned int layout_len,
 			break;
 		case 9:
 			c.y = s3908_bits(data, offset, bits);
+			break;
+		case 11:	/* contact width along x and y */
+		case 12:
+			c.major = max_t(u16, c.major, s3908_bits(data, offset, bits));
 			break;
 		}
 		offset += bits;

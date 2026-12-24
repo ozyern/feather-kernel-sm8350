@@ -286,7 +286,7 @@ static int fix_host_ownership_walker(const struct kvm_pgtable_visit_ctx *ctx,
 	case PKVM_PAGE_OWNED:
 		set_hyp_state(page, PKVM_PAGE_OWNED);
 		/* hyp text is RO in the host stage-2 to be inspected on panic. */
-		if (prot == PAGE_HYP_EXEC) {
+		if (addr_is_hyp_text(phys)) {
 			set_host_state(page, PKVM_NOPAGE);
 			return host_stage2_idmap_locked(phys, PAGE_SIZE, KVM_PGTABLE_PROT_R, true);
 		} else {
@@ -448,6 +448,10 @@ void __noreturn __pkvm_init_finalise(void)
 		goto out;
 
 	ret = fix_host_ownership();
+	if (ret)
+		goto out;
+
+	ret = pkvm_check_host_ownership();
 	if (ret)
 		goto out;
 

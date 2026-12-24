@@ -18,6 +18,7 @@ struct track;
 struct oom_control;
 struct compact_control;
 struct cma;
+struct task_struct;
 
 DECLARE_RESTRICTED_HOOK(android_rvh_shmem_get_folio,
 			TP_PROTO(struct shmem_inode_info *info, struct folio **folio, int order),
@@ -71,6 +72,10 @@ DECLARE_RESTRICTED_HOOK(android_rvh_swap_read_folio_bdev_sync,
 	TP_PROTO(struct block_device *bdev, sector_t sector,
 		struct page *page, bool *read),
 	TP_ARGS(bdev, sector, page, read), 4);
+DECLARE_RESTRICTED_HOOK(android_rvh_swap_writepage_bdev_sync,
+	TP_PROTO(struct block_device *bdev, sector_t sector,
+		struct page *page, bool *written),
+	TP_ARGS(bdev, sector, page, written), 4);
 DECLARE_RESTRICTED_HOOK(android_rvh_bitmap_find_best_next_area,
 		TP_PROTO(unsigned long *bitmap,
 			unsigned long bitmap_maxno,
@@ -214,6 +219,10 @@ DECLARE_HOOK(android_vh_alloc_pages_failure_bypass,
 DECLARE_HOOK(android_vh_kmalloc_large_alloced,
 	TP_PROTO(struct folio *folio, unsigned int order, gfp_t flags),
 	TP_ARGS(folio, order, flags));
+struct shrink_control;
+DECLARE_HOOK(android_vh_count_shadow_nodes,
+	TP_PROTO(struct shrink_control *sc, unsigned long *pages),
+	TP_ARGS(sc, pages));
 DECLARE_HOOK(android_vh_count_workingset_refault,
 	TP_PROTO(struct folio *folio),
 	TP_ARGS(folio));
@@ -469,6 +478,9 @@ DECLARE_HOOK(android_vh_spec_promote_folio,
 DECLARE_HOOK(android_vh_workingset_active,
 	TP_PROTO(struct folio *folio),
 	TP_ARGS(folio));
+DECLARE_HOOK(android_vh_workingset_memcg_refault_skip_account,
+	TP_PROTO(struct folio *folio, struct lruvec *lruvec, bool *skip),
+	TP_ARGS(folio, lruvec, skip));
 DECLARE_HOOK(android_vh_filemap_fault_start,
 	TP_PROTO(struct file *file, pgoff_t pgoff),
 	TP_ARGS(file, pgoff));
@@ -857,6 +869,9 @@ DECLARE_RESTRICTED_HOOK(android_rvh_read_swap_cache_async_timeout,
 DECLARE_HOOK(android_vh_unlock_mmap_bypass,
 	TP_PROTO(struct vm_fault *vmf, struct file *fpin, bool *bypass),
 	TP_ARGS(vmf, fpin, bypass));
+DECLARE_RESTRICTED_HOOK(android_rvh_process_vm_rw_core,
+	TP_PROTO(struct task_struct *task, int vm_write, ssize_t *rc),
+	TP_ARGS(task, vm_write, rc), 1);
 #endif /* _TRACE_HOOK_MM_H */
 
 /* This part must be outside protection */

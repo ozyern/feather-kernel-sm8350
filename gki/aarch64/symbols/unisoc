@@ -1196,6 +1196,7 @@
   __traceiter_android_vh_mutex_wait_start
   __traceiter_android_vh_page_cache_readahead_end
   __traceiter_android_vh_page_cache_readahead_start
+  __traceiter_android_vh_page_pool_validate_mp_ops
   __traceiter_android_vh_page_should_be_protected
   __traceiter_android_vh_printk_caller
   __traceiter_android_vh_printk_caller_id
@@ -1237,6 +1238,7 @@
   __traceiter_android_vh_ufs_send_uic_command
   __traceiter_android_vh_unreserve_highatomic_bypass
   __traceiter_android_vh_update_topology_flags_workfn
+  __traceiter_android_vh_use_amu_fie
   __traceiter_block_rq_insert
   __traceiter_cpu_frequency_limits
   __traceiter_cpu_idle
@@ -1371,6 +1373,7 @@
   __tracepoint_android_vh_mutex_wait_start
   __tracepoint_android_vh_page_cache_readahead_end
   __tracepoint_android_vh_page_cache_readahead_start
+  __tracepoint_android_vh_page_pool_validate_mp_ops
   __tracepoint_android_vh_page_should_be_protected
   __tracepoint_android_vh_printk_caller
   __tracepoint_android_vh_printk_caller_id
@@ -1412,6 +1415,7 @@
   __tracepoint_android_vh_ufs_send_uic_command
   __tracepoint_android_vh_unreserve_highatomic_bypass
   __tracepoint_android_vh_update_topology_flags_workfn
+  __tracepoint_android_vh_use_amu_fie
   __tracepoint_block_rq_insert
   __tracepoint_cpu_frequency_limits
   __tracepoint_cpu_idle

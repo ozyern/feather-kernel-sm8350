@@ -56,7 +56,11 @@ static void host_s2_pool_reclaim(struct kvm_hyp_memcache *host_mc, int target)
 	if (!host_s2_cma_size)
 		return;
 
-	reclaim_hyp_pool(&host_s2_pool, host_mc, target, false);
+	hyp_spin_lock(&host_mmu.lock);
+	hyp_spin_lock(&pkvm_pgd_lock);
+	reclaim_hyp_pool_locked(&host_s2_pool, host_mc, target, false);
+	hyp_spin_unlock(&pkvm_pgd_lock);
+	hyp_spin_unlock(&host_mmu.lock);
 }
 
 static int host_s2_pool_reclaimable(void)
@@ -586,7 +590,7 @@ int __pkvm_guest_relinquish_to_host(struct pkvm_hyp_vcpu *vcpu,
 	}
 
 	if (pkvm_ipa_range_has_pvmfw(vm, ipa, ipa + PAGE_SIZE))
-		vm->kvm.arch.pkvm.pvmfw_load_addr = PVMFW_INVALID_LOAD_ADDR;
+		vm->pvmfw_relinquished = true;
 end:
 	guest_unlock_component(vm);
 	host_unlock_component();
@@ -752,6 +756,14 @@ bool addr_is_memory(phys_addr_t phys)
 	return !!find_mem_range(phys, &range);
 }
 
+bool addr_is_hyp_text(phys_addr_t phys)
+{
+	phys_addr_t start = ALIGN_DOWN(__hyp_pa(__hyp_text_start), PAGE_SIZE);
+	phys_addr_t end = PAGE_ALIGN(__hyp_pa(__hyp_text_end));
+
+	return phys >= start && phys < end;
+}
+
 static bool is_in_mem_range(u64 addr, struct kvm_mem_range *range)
 {
 	return range->start <= addr && addr < range->end;
@@ -847,19 +859,84 @@ static int host_stage2_adjust_range(u64 addr, struct kvm_mem_range *range)
 	return -EINVAL;
 }
 
+struct host_split_walk_data {
+	unsigned long	splits;
+	bool		force_pte;
+};
+
+static int host_stage2_count_splits_cb(const struct kvm_pgtable_visit_ctx *ctx,
+				       enum kvm_pgtable_walk_flags visit)
+{
+	struct host_split_walk_data *d = ctx->arg;
+	phys_addr_t start, end;
+	u64 granule;
+	s8 level;
+
+	if (ctx->level == KVM_PGTABLE_LAST_LEVEL)
+		return 0;
+
+	granule = kvm_granule_size(ctx->level);
+	start = ctx->addr;
+	end = min(ALIGN(start + 1, granule), ctx->end);
+
+	for (level = ctx->level; level < KVM_PGTABLE_LAST_LEVEL; level++) {
+		granule = kvm_granule_size(level);
+
+		if (!d->force_pte && kvm_level_supports_block_mapping(level) &&
+		    IS_ALIGNED(start, granule) && IS_ALIGNED(end, granule))
+			break;
+
+		d->splits += (ALIGN(end, granule) - ALIGN_DOWN(start, granule)) / granule;
+	}
+
+	return 0;
+}
+
+static bool host_stage2_can_split(phys_addr_t addr, u64 size, enum kvm_pgtable_prot prot,
+				  bool is_memory)
+{
+	phys_addr_t start = ALIGN_DOWN(addr, PAGE_SIZE);
+	phys_addr_t end = PAGE_ALIGN(start + size);
+	struct host_split_walk_data data;
+	struct kvm_pgtable_walker walker = {
+		.cb	= host_stage2_count_splits_cb,
+		.arg	= &data,
+		.flags	= KVM_PGTABLE_WALK_LEAF,
+	};
+	unsigned long nr_blocks;
+
+	if (!size || !is_memory || !static_branch_likely(&kvm_protected_mode_initialized))
+		return true;
+
+	hyp_assert_lock_held(&host_mmu.lock);
+
+	/* Skip the walk if the pool can cover a worst-case split of the range. */
+	nr_blocks = (ALIGN(end, PMD_SIZE) - ALIGN_DOWN(start, PMD_SIZE)) / PMD_SIZE;
+	if (nr_blocks * kvm_mmu_cache_min_pages(&host_mmu.arch.mmu) <=
+	    hyp_pool_free_pages(&host_s2_pool))
+		return true;
+
+	data = (struct host_split_walk_data){
+		.force_pte	= host_stage2_force_pte(start, end, prot),
+	};
+
+	if (kvm_pgtable_walk(&host_mmu.pgt, start, end - start, &walker))
+		return true;
+
+	return data.splits <= hyp_pool_free_pages(&host_s2_pool);
+}
+
 static int __host_stage2_idmap(phys_addr_t addr, u64 size, enum kvm_pgtable_prot prot,
 			       bool is_memory)
 {
 	struct kvm_pgtable *pgt = &host_mmu.pgt;
 	void *mc = region_to_pool(is_memory);
-	int ret;
 
-	ret = host_stage2_try(is_memory, kvm_pgtable_stage2_map, pgt, addr,
-			      size, addr, prot, mc, 0);
-	if (is_memory && ret == -ENOMEM)
-		ret = -ENOMEMHOSTS2;
+	if (!host_stage2_can_split(addr, size, prot, is_memory))
+		return -ENOMEMHOSTS2;
 
-	return ret;
+	return host_stage2_try(is_memory, kvm_pgtable_stage2_map, pgt, addr,
+			       size, addr, prot, mc, 0);
 }
 
 static void __host_stage2_idmap_complete(enum kvm_pgtable_prot prot)
@@ -893,6 +970,18 @@ static kvm_pte_t kvm_init_invalid_leaf_owner(u8 owner_id)
 	return FIELD_PREP(KVM_INVALID_PTE_OWNER_MASK, owner_id);
 }
 
+static int __host_stage2_annotate(phys_addr_t addr, u64 size, u8 owner_id, bool is_memory)
+{
+	kvm_pte_t annotation = kvm_init_invalid_leaf_owner(owner_id);
+
+	if (!host_stage2_can_split(addr, size, 0, is_memory))
+		return -ENOMEMHOSTS2;
+
+	return host_stage2_try(is_memory, kvm_pgtable_stage2_annotate,
+			       &host_mmu.pgt, addr, size,
+			       region_to_pool(is_memory), annotation);
+}
+
 static void __host_stage2_set_owner_complete(u8 owner_id, enum host_set_page_state_flags flags)
 {
 	bool is_memory = !(flags & HOST_SET_IS_MMIO);
@@ -913,7 +1002,6 @@ static int __host_stage2_set_owner_locked(phys_addr_t addr, u64 size, u8 owner_i
 					  enum host_set_page_state_flags flags)
 {
 	bool is_memory = !(flags & HOST_SET_IS_MMIO);
-	kvm_pte_t annotation;
 	enum kvm_pgtable_prot prot;
 	int ret;
 
@@ -924,12 +1012,7 @@ static int __host_stage2_set_owner_locked(phys_addr_t addr, u64 size, u8 owner_i
 		prot = default_host_prot(is_memory);
 		ret = __host_stage2_idmap(addr, size, prot, is_memory);
 	} else {
-		annotation = kvm_init_invalid_leaf_owner(owner_id);
-		ret = host_stage2_try(is_memory, kvm_pgtable_stage2_annotate,
-				      &host_mmu.pgt, addr, size,
-				      region_to_pool(is_memory), annotation);
-		if (is_memory && ret == -ENOMEM)
-			ret = -ENOMEMHOSTS2;
+		ret = __host_stage2_annotate(addr, size, owner_id, is_memory);
 	}
 
 	if (ret) {
@@ -973,6 +1056,14 @@ int host_stage2_set_owner_locked(phys_addr_t addr, u64 size, u8 owner_id)
 {
 	return __host_stage2_set_owner_locked(addr, size, owner_id, 0,
 					      addr_is_memory(addr) ? 0 : HOST_SET_IS_MMIO);
+}
+
+bool host_stage2_pte_is_hyp_owned(kvm_pte_t pte)
+{
+	if (kvm_pte_valid(pte))
+		return false;
+
+	return FIELD_GET(KVM_INVALID_PTE_OWNER_MASK, pte) == PKVM_ID_HYP;
 }
 
 static bool host_stage2_force_pte(u64 addr, u64 end, enum kvm_pgtable_prot prot)
@@ -1041,7 +1132,12 @@ static void (*illegal_abt_notifier)(struct user_pt_regs *regs);
 
 int __pkvm_register_illegal_abt_notifier(void (*cb)(struct user_pt_regs *))
 {
-	return cmpxchg(&illegal_abt_notifier, NULL, cb) ? -EBUSY : 0;
+	/*
+	 * Paired with smp_load_acquire(&illegal_abt_notifier) in
+	 * host_inject_abort(). Ensure the module's stores before registration
+	 * are observed before the callback runs.
+	 */
+	return cmpxchg_release(&illegal_abt_notifier, NULL, cb) ? -EBUSY : 0;
 }
 
 static void host_inject_abort(struct kvm_cpu_context *host_ctxt)
@@ -1050,7 +1146,8 @@ static void host_inject_abort(struct kvm_cpu_context *host_ctxt)
 	u64 esr = read_sysreg_el2(SYS_ESR);
 	u64 ventry, ec;
 
-	if (READ_ONCE(illegal_abt_notifier))
+	/* Acquire the callback published by __pkvm_register_illegal_abt_notifier(). */
+	if (smp_load_acquire(&illegal_abt_notifier))
 		illegal_abt_notifier(&host_ctxt->regs);
 
 	/* Repaint the ESR to report a same-level fault if taken from EL1 */
@@ -1453,9 +1550,9 @@ static int __guest_request_page_transition(u64 ipa, kvm_pte_t *__pte, u64 *__nr_
 	/*
 	 * Walker reached data.max_ptes or a non-physically-contiguous mapping.
 	 * Proceed with the current valid region. The guest will have to issue a new call for the
-	 * leftover.
+	 * leftover. Without a region, -ERANGE is the walk refusing an IPA beyond the IPA space.
 	 */
-	if (ret == -ERANGE)
+	if (ret == -ERANGE && data.size)
 		ret = 0;
 	else if (ret)
 		return ret;
@@ -1551,11 +1648,9 @@ int __pkvm_guest_share_hyp_page(struct pkvm_hyp_vcpu *vcpu, u64 ipa, u64 *hyp_va
 	phys = kvm_pte_to_phys(pte);
 
 	virt = __hyp_va(phys);
-	if (IS_ENABLED(CONFIG_NVHE_EL2_DEBUG)) {
-		ret = __hyp_check_page_state_range(phys, PAGE_SIZE, PKVM_NOPAGE);
-		if (ret)
-			goto unlock;
-	}
+	ret = __hyp_check_page_state_range(phys, PAGE_SIZE, PKVM_NOPAGE);
+	if (ret)
+		goto unlock;
 
 	__hyp_set_page_state_range(phys, PAGE_SIZE, PKVM_PAGE_SHARED_BORROWED);
 	prot = pkvm_mkstate(PAGE_HYP, PKVM_PAGE_SHARED_BORROWED);
@@ -1858,11 +1953,14 @@ static int pkvm_hyp_donate_guest(struct pkvm_hyp_vcpu *vcpu, u64 pfn, u64 gfn)
 					      &vcpu->vcpu.arch.stage2_mc, 0));
 }
 
-int __pkvm_hyp_donate_host(u64 pfn, u64 nr_pages)
+int __pkvm_hyp_donate_host_locked(u64 pfn, u64 nr_pages)
 {
 	u64 size, phys = hyp_pfn_to_phys(pfn);
 	u64 virt = (u64)__hyp_va(phys);
 	int ret;
+
+	hyp_assert_lock_held(&host_mmu.lock);
+	hyp_assert_lock_held(&pkvm_pgd_lock);
 
 	if (check_shl_overflow(nr_pages, PAGE_SHIFT, &size))
 		return -EINVAL;
@@ -1870,15 +1968,12 @@ int __pkvm_hyp_donate_host(u64 pfn, u64 nr_pages)
 	if (!pfn_range_is_valid(pfn, nr_pages))
 		return -EINVAL;
 
-	host_lock_component();
-	hyp_lock_component();
-
 	ret = __hyp_check_page_state_range(phys, size, PKVM_PAGE_OWNED);
 	if (ret)
-		goto unlock;
+		return ret;
 	ret = ___host_check_page_state_range(phys, size, PKVM_NOPAGE, 0);
 	if (ret)
-		goto unlock;
+		return ret;
 
 	/* See __pkvm_host_donate_hyp_locked() */
 	if (range_is_memory(phys, phys + size))
@@ -1886,7 +1981,16 @@ int __pkvm_hyp_donate_host(u64 pfn, u64 nr_pages)
 	WARN_ON(kvm_pgtable_hyp_unmap(&pkvm_pgtable, virt, size) != size);
 	WARN_ON(host_stage2_set_owner_locked(phys, size, PKVM_ID_HOST));
 
-unlock:
+	return 0;
+}
+
+int __pkvm_hyp_donate_host(u64 pfn, u64 nr_pages)
+{
+	int ret;
+
+	host_lock_component();
+	hyp_lock_component();
+	ret = __pkvm_hyp_donate_host_locked(pfn, nr_pages);
 	hyp_unlock_component();
 	host_unlock_component();
 
@@ -2126,11 +2230,14 @@ int hyp_pin_shared_mem(void *from, void *to)
 
 	for (cur = start; cur < end; cur += PAGE_SIZE) {
 		p = hyp_virt_to_page(cur);
-		hyp_page_ref_inc(p);
-		if (p->refcount == 1)
+		if (p->refcount == 0) {
 			ret = pkvm_create_mappings_locked((void *)cur,
 							  (void *)cur + PAGE_SIZE,
 							  PAGE_HYP);
+			if (ret)
+				break;
+		}
+		hyp_page_ref_inc(p);
 	}
 
 	if (ret) {
@@ -3208,7 +3315,7 @@ int host_stage2_get_leaf(phys_addr_t phys, kvm_pte_t *ptep, s8 *level)
 	return ret;
 }
 
-#ifdef CONFIG_NVHE_EL2_DEBUG
+#ifdef CONFIG_PKVM_SELFTESTS
 struct pkvm_expected_state {
 	enum pkvm_page_state host;
 	enum pkvm_page_state hyp;
@@ -3249,7 +3356,7 @@ static void init_selftest_vm(void *virt)
 	for (i = 0; i < pkvm_selftest_pages(); i++) {
 		if (p[i].refcount)
 			continue;
-		p[i].refcount = 1;
+		hyp_set_page_refcounted(&p[i]);
 		hyp_put_page(&selftest_vm.pool, hyp_page_to_virt(&p[i]));
 	}
 }
@@ -3297,10 +3404,13 @@ void pkvm_ownership_selftest(void *base)
 	struct pkvm_hyp_vcpu *vcpu = &selftest_vcpu;
 	struct pkvm_hyp_vm *vm = &selftest_vm;
 	u64 phys, size, pfn, gfn;
+	struct hyp_page old;
 
 	WARN_ON(!virt);
 	selftest_page = hyp_virt_to_page(virt);
+	old = *selftest_page;
 	selftest_page->refcount = 0;
+	selftest_page->tag = 0;
 	init_selftest_vm(base);
 
 	size = PAGE_SIZE << selftest_page->order;
@@ -3320,6 +3430,7 @@ void pkvm_ownership_selftest(void *base)
 	assert_transition_res(-EPERM,	hyp_pin_shared_mem, virt, virt + size);
 	assert_transition_res(-EPERM,	__pkvm_host_share_guest, pfn, gfn, 1, vcpu, prot);
 	assert_transition_res(-ENOENT,	__pkvm_host_unshare_guest, gfn, 1, vm);
+	assert_transition_res(-EPERM,	__pkvm_use_dma, phys, size, NULL);
 
 	selftest_state.host = PKVM_PAGE_OWNED;
 	selftest_state.hyp = PKVM_NOPAGE;
@@ -3330,6 +3441,13 @@ void pkvm_ownership_selftest(void *base)
 	assert_transition_res(-ENOENT,	__pkvm_host_unshare_guest, gfn, 1, vm);
 	assert_transition_res(-EPERM,	hyp_pin_shared_mem, virt, virt + size);
 
+	/* assert_page_state() fails while an OWNED page is used for DMA */
+	WARN_ON(__pkvm_use_dma(phys, size, NULL));
+	WARN_ON(__pkvm_host_share_hyp(pfn) != -EINVAL);
+	WARN_ON(__pkvm_host_donate_hyp(pfn, 1) != -EINVAL);
+	WARN_ON(__pkvm_host_share_ffa(pfn, 1) != -EINVAL);
+	assert_transition_res(0,	__pkvm_unuse_dma, phys, size, NULL);
+
 	selftest_state.host = PKVM_PAGE_SHARED_OWNED;
 	selftest_state.hyp = PKVM_PAGE_SHARED_BORROWED;
 	assert_transition_res(0,	__pkvm_host_share_hyp, pfn);
@@ -3339,6 +3457,7 @@ void pkvm_ownership_selftest(void *base)
 	assert_transition_res(-EPERM,	__pkvm_hyp_donate_host, pfn, 1);
 	assert_transition_res(-EPERM,	__pkvm_host_share_guest, pfn, gfn, 1, vcpu, prot);
 	assert_transition_res(-ENOENT,	__pkvm_host_unshare_guest, gfn, 1, vm);
+	assert_transition_res(-EPERM,	__pkvm_use_dma, phys, size, NULL);
 
 	assert_transition_res(0,	hyp_pin_shared_mem, virt, virt + size);
 	assert_transition_res(0,	hyp_pin_shared_mem, virt, virt + size);
@@ -3371,6 +3490,7 @@ void pkvm_ownership_selftest(void *base)
 	assert_transition_res(-EPERM,	__pkvm_host_share_guest, pfn, gfn, 1, vcpu, prot);
 	assert_transition_res(-ENOENT,	__pkvm_host_unshare_guest, gfn, 1, vm);
 	assert_transition_res(-EPERM,	hyp_pin_shared_mem, virt, virt + size);
+	assert_transition_res(-EPERM,	__pkvm_use_dma, phys, size, NULL);
 
 	selftest_state.host = PKVM_PAGE_OWNED;
 	selftest_state.hyp = PKVM_NOPAGE;
@@ -3387,6 +3507,7 @@ void pkvm_ownership_selftest(void *base)
 	assert_transition_res(-EPERM,	__pkvm_host_unshare_hyp, pfn);
 	assert_transition_res(-EPERM,	__pkvm_hyp_donate_host, pfn, 1);
 	assert_transition_res(-EPERM,	hyp_pin_shared_mem, virt, virt + size);
+	assert_transition_res(-EPERM,	__pkvm_use_dma, phys, size, NULL);
 
 	selftest_state.guest[1] = PKVM_PAGE_SHARED_BORROWED;
 	assert_transition_res(0,	__pkvm_host_share_guest, pfn, gfn + 1, 1, vcpu, prot);
@@ -3403,7 +3524,7 @@ void pkvm_ownership_selftest(void *base)
 	selftest_state.hyp = PKVM_PAGE_OWNED;
 	assert_transition_res(0,	__pkvm_host_donate_hyp, pfn, 1);
 
-	selftest_page->refcount = 1;
+	*selftest_page = old;
 	hyp_put_page(&host_s2_pool, virt);
 }
 #endif
