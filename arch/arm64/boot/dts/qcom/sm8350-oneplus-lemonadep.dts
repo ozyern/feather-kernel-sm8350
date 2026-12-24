@@ -128,6 +128,8 @@
 &{/soc@0/geniqup@9c0000/i2c@990000/touchscreen@4b} {
 	vio-supply = <&touch_vio>;
 	vdd-supply = <&touch_vdd>;
+	/* On-cell: the controller only answers while the panel has power. */
+	panel = <&{/soc@0/display-subsystem@ae00000/dsi@ae94000/panel@0}>;
 	/delete-property/ touchscreen-size-x;
 	/delete-property/ touchscreen-size-y;
 };

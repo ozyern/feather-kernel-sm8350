@@ -47,6 +47,7 @@ struct bq28z610 {
 	struct mutex lock; /* serializes gauge reads and protects the cache */
 	unsigned long updated;
 	bool valid;
+	bool suspended;
 	int temp, cell_mv, rm, fcc, ma, cycles, soc;
 	bool authentic;
 	int auth_tries;
@@ -75,6 +76,9 @@ static int bq28z610_update(struct bq28z610 *bq)
 	int val[ARRAY_SIZE(regs)], i;
 
 	lockdep_assert_held(&bq->lock);
+	/* The bus sleeps, the last values have to do. */
+	if (bq->suspended)
+		return bq->valid ? 0 : -ENODATA;
 	if (bq->valid && time_before(jiffies, bq->updated + msecs_to_jiffies(BQ_CACHE_MS)))
 		return 0;
 
@@ -204,7 +208,8 @@ static int bq28z610_get_property(struct power_supply *psy, enum power_supply_pro
 		val->intval = bq->soc;
 		break;
 	case POWER_SUPPLY_PROP_AUTHENTIC:
-		bq28z610_authenticate(bq);
+		if (!bq->suspended)
+			bq28z610_authenticate(bq);
 		val->intval = bq->authentic;
 		break;
 	default:
@@ -233,6 +238,30 @@ static const struct power_supply_desc bq28z610_desc = {
 	.no_thermal = true,
 };
 
+static int bq28z610_suspend(struct device *dev)
+{
+	struct bq28z610 *bq = dev_get_drvdata(dev);
+
+	mutex_lock(&bq->lock);
+	bq->suspended = true;
+	mutex_unlock(&bq->lock);
+	return 0;
+}
+
+static int bq28z610_resume(struct device *dev)
+{
+	struct bq28z610 *bq = dev_get_drvdata(dev);
+
+	mutex_lock(&bq->lock);
+	bq->suspended = false;
+	/* Read again, jiffies stood still. */
+	bq->updated = jiffies - msecs_to_jiffies(BQ_CACHE_MS);
+	mutex_unlock(&bq->lock);
+	return 0;
+}
+
+static DEFINE_SIMPLE_DEV_PM_OPS(bq28z610_pm_ops, bq28z610_suspend, bq28z610_resume);
+
 static int bq28z610_probe(struct i2c_client *client)
 {
 	struct power_supply_config cfg = {};
@@ -245,6 +274,7 @@ static int bq28z610_probe(struct i2c_client *client)
 	if (!bq)
 		return -ENOMEM;
 	bq->client = client;
+	i2c_set_clientdata(client, bq);
 	ret = devm_mutex_init(dev, &bq->lock);
 	if (ret)
 		return ret;
@@ -279,6 +309,7 @@ MODULE_DEVICE_TABLE(of, bq28z610_of_match);
 
 static struct i2c_driver bq28z610_driver = {
 	.driver = {
+		.pm = pm_sleep_ptr(&bq28z610_pm_ops),
 		.name = "oplus-bq28z610",
 		.of_match_table = bq28z610_of_match,
 	},

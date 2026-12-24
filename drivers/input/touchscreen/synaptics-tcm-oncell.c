@@ -17,6 +17,8 @@
 #include <linux/unaligned.h>
 #include <linux/workqueue.h>
 
+#include <drm/drm_panel.h>
+
 #include "synaptics-tcm-oncell-protocol.h"
 
 #define CREATE_TRACE_POINTS
@@ -72,6 +74,9 @@ struct s3908 {
 	bool identified;
 	bool stopping;
 	bool irq_stopped;
+	/* The controller only answers while the panel has power. */
+	struct drm_panel_follower follower;
+	bool follows_panel;
 	/* Report layout confirmed by the firmware when it is not ours. */
 	u8 layout[64];
 	bool stock_layout;
@@ -458,6 +463,8 @@ static void s3908_release_contacts(struct s3908 *ts)
 	if (!ts->input)
 		return;
 	input_mt_sync_frame(ts->input);
+	if (ts->stock_layout)
+		input_report_key(ts->input, BTN_TOOL_FINGER, 0);
 	input_sync(ts->input);
 	martini_tb_kick();
 }
@@ -603,6 +610,40 @@ static void s3908_reset(struct s3908 *ts)
 	msleep(80);
 }
 
+static int s3908_register_input(struct s3908 *ts)
+{
+	struct device *dev = &ts->client->dev;
+	struct input_dev *input;
+	int ret;
+
+	input = devm_input_allocate_device(dev);
+	if (!input)
+		return -ENOMEM;
+	/* Name of the vendor driver, the ROM looks for it. */
+	input->name = "touchpanel";
+	input->id.bustype = BUS_I2C;
+	input_set_abs_params(input, ABS_MT_POSITION_X, 0, ts->max_x, 0, 0);
+	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, ts->max_y, 0, 0);
+	if (ts->stock_layout) {
+		/* Axes and ranges of the vendor driver, the ROM rejects palms by them. */
+		input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
+		input_set_abs_params(input, ABS_MT_WIDTH_MAJOR, 0, 0, 0, 0);
+		input_set_abs_params(input, ABS_MT_PRESSURE, 0, 0, 0, 0);
+		input_set_capability(input, EV_KEY, BTN_TOOL_FINGER);
+	}
+	touchscreen_parse_properties(input, true, &ts->prop);
+	ret = input_mt_init_slots(input, ts->max_objects, INPUT_MT_DIRECT | INPUT_MT_DROP_UNUSED);
+	if (ret)
+		return ret;
+	ret = input_register_device(input);
+	if (ret)
+		return ret;
+	ts->input = input;
+	dev_info(dev, "TCM application ready: %ux%u, %u contacts\n",
+		 ts->max_x, ts->max_y, ts->max_objects);
+	return 0;
+}
+
 static void s3908_recover(struct work_struct *work)
 {
 	struct s3908 *ts = container_of(work, struct s3908, recovery);
@@ -619,6 +660,8 @@ static void s3908_recover(struct work_struct *work)
 			break;
 		msleep(50);
 	}
+	if (!ret && !ts->input)
+		ret = s3908_register_input(ts);
 	if (ret) {
 		dev_err(&ts->client->dev, "TCM recovery failed: %d\n", ret);
 		goto out;
@@ -633,9 +676,12 @@ static irqreturn_t s3908_irq(int irq, void *data)
 {
 	struct s3908 *ts = data;
 	struct s3908_contact contacts[S3908_MAX_CONTACTS];
+	bool touching = false;
 	int ret, i;
 
 	mutex_lock(&ts->lock);
+	if (ts->stopping || ts->irq_stopped)
+		goto out;
 	ret = s3908_recv(ts);
 	if (ret == -EAGAIN)
 		goto out;
@@ -664,11 +710,19 @@ static irqreturn_t s3908_irq(int irq, void *data)
 		if (!active)
 			continue;
 		touchscreen_report_pos(ts->input, &ts->prop, c->x, c->y, true);
-		if (ts->stock_layout)
-			input_report_abs(ts->input, ABS_MT_TOUCH_MAJOR,
-					 clamp_t(u16, c->major, 1, 255));
+		touching = true;
+		if (ts->stock_layout) {
+			/* Only the low byte is the size. */
+			u8 size = max_t(u8, c->major & 0xff, 1);
+
+			input_report_abs(ts->input, ABS_MT_TOUCH_MAJOR, size);
+			input_report_abs(ts->input, ABS_MT_WIDTH_MAJOR, 1);
+			input_report_abs(ts->input, ABS_MT_PRESSURE, size);
+		}
 	}
 	input_mt_sync_frame(ts->input);
+	if (ts->stock_layout)
+		input_report_key(ts->input, BTN_TOOL_FINGER, touching);
 	input_sync(ts->input);
 	goto out;
 bad:
@@ -686,7 +740,7 @@ recover:
 	disable_irq_nosync(irq);
 	ts->irq_stopped = true;
 	if (!ts->stopping)
-		schedule_work(&ts->recovery);
+		queue_work(system_freezable_wq, &ts->recovery);
 out:
 	mutex_unlock(&ts->lock);
 	return IRQ_HANDLED;
@@ -700,11 +754,71 @@ static void s3908_power_off(void *data)
 	regulator_bulk_disable(ARRAY_SIZE(ts->supplies), ts->supplies);
 }
 
+static int s3908_panel_prepared(struct drm_panel_follower *follower)
+{
+	struct s3908 *ts = container_of(follower, struct s3908, follower);
+
+	/* Do not hold up the display, and wait for the bus on system resume. */
+	mutex_lock(&ts->lock);
+	ts->stopping = false;
+	if (ts->irq_stopped)
+		queue_work(system_freezable_wq, &ts->recovery);
+	mutex_unlock(&ts->lock);
+	return 0;
+}
+
+static int s3908_panel_unpreparing(struct drm_panel_follower *follower)
+{
+	struct s3908 *ts = container_of(follower, struct s3908, follower);
+
+	mutex_lock(&ts->lock);
+	ts->stopping = true;
+	if (!ts->irq_stopped) {
+		disable_irq_nosync(ts->client->irq);
+		ts->irq_stopped = true;
+	}
+	mutex_unlock(&ts->lock);
+	synchronize_irq(ts->client->irq);
+	cancel_work_sync(&ts->recovery);
+	mutex_lock(&ts->lock);
+	/* The work may have finished with the interrupt on. */
+	if (!ts->irq_stopped) {
+		disable_irq_nosync(ts->client->irq);
+		ts->irq_stopped = true;
+	}
+	s3908_release_contacts(ts);
+	gpiod_set_value_cansleep(ts->reset, 1);
+	mutex_unlock(&ts->lock);
+	return 0;
+}
+
+static const struct drm_panel_follower_funcs s3908_follower_funcs = {
+	.panel_prepared = s3908_panel_prepared,
+	.panel_unpreparing = s3908_panel_unpreparing,
+};
+
+static int s3908_follow_panel(struct s3908 *ts)
+{
+	struct device *dev = &ts->client->dev;
+	int ret;
+
+	ts->follows_panel = true;
+	ts->stopping = true;
+	ts->irq_stopped = true;
+	ret = devm_request_threaded_irq(dev, ts->client->irq, NULL, s3908_irq,
+					IRQF_ONESHOT | IRQF_NO_AUTOEN,
+					dev_name(dev), ts);
+	if (ret)
+		return dev_err_probe(dev, ret, "touch IRQ\n");
+	ts->follower.funcs = &s3908_follower_funcs;
+	ret = drm_panel_add_follower(dev, &ts->follower);
+	return ret ? dev_err_probe(dev, ret, "touch panel\n") : 0;
+}
+
 static int s3908_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
 	struct s3908 *ts;
-	struct input_dev *input;
 	int ret;
 
 	trace_s3908_probe_stage("enter", 0, client->irq, 0, 0, 0, 0);
@@ -754,6 +868,8 @@ static int s3908_probe(struct i2c_client *client)
 	dev_info(dev, "TCM supplies enabled: vdd %d uV, vio %d uV; reset low 10 ms, high 80 ms\n",
 		 regulator_get_voltage(ts->supplies[0].consumer),
 		 regulator_get_voltage(ts->supplies[1].consumer));
+	if (drm_is_panel_follower(dev))
+		return s3908_follow_panel(ts);
 	s3908_reset(ts);
 	ret = s3908_configure(ts);
 	trace_s3908_probe_stage("configure", ret, client->irq, ts->command, ts->code,
@@ -762,33 +878,14 @@ static int s3908_probe(struct i2c_client *client)
 		return dev_err_probe(dev, ret,
 				     "S3908 initialization: command %#x, status %#x, payload %u\n",
 				     ts->command, ts->code, ts->length);
-	input = devm_input_allocate_device(dev);
-	if (!input)
-		return -ENOMEM;
-	/* Name of the vendor driver, the ROM looks for it. */
-	input->name = "touchpanel";
-	input->id.bustype = BUS_I2C;
-	input_set_abs_params(input, ABS_MT_POSITION_X, 0, ts->max_x, 0, 0);
-	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, ts->max_y, 0, 0);
-	if (ts->stock_layout)
-		input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
-	touchscreen_parse_properties(input, true, &ts->prop);
-	ret = input_mt_init_slots(input, ts->max_objects, INPUT_MT_DIRECT | INPUT_MT_DROP_UNUSED);
-	trace_s3908_probe_stage("init-slots", ret, client->irq, 0, 0, 0, 0);
+	ret = s3908_register_input(ts);
 	if (ret)
 		return ret;
-	ret = input_register_device(input);
-	trace_s3908_probe_stage("register-input", ret, client->irq, 0, 0, 0, 0);
-	if (ret)
-		return ret;
-	ts->input = input;
 	ret = devm_request_threaded_irq(dev, client->irq, NULL, s3908_irq,
 					IRQF_ONESHOT, dev_name(dev), ts);
 	trace_s3908_probe_stage("request-irq", ret, client->irq, 0, 0, 0, 0);
 	if (ret)
 		return dev_err_probe(dev, ret, "touch IRQ\n");
-	dev_info(dev, "TCM application ready: %ux%u, %u contacts\n",
-		 ts->max_x, ts->max_y, ts->max_objects);
 	return 0;
 }
 
@@ -796,6 +893,8 @@ static void s3908_remove(struct i2c_client *client)
 {
 	struct s3908 *ts = i2c_get_clientdata(client);
 
+	if (ts->follows_panel)
+		drm_panel_remove_follower(&ts->follower);
 	mutex_lock(&ts->lock);
 	ts->stopping = true;
 	mutex_unlock(&ts->lock);
@@ -807,6 +906,8 @@ static int s3908_suspend(struct device *dev)
 {
 	struct s3908 *ts = dev_get_drvdata(dev);
 
+	if (ts->follows_panel)
+		return 0;
 	mutex_lock(&ts->lock);
 	ts->stopping = true;
 	mutex_unlock(&ts->lock);
@@ -824,6 +925,8 @@ static int s3908_resume(struct device *dev)
 	struct s3908 *ts = dev_get_drvdata(dev);
 	int ret;
 
+	if (ts->follows_panel)
+		return 0;
 	mutex_lock(&ts->lock);
 	s3908_reset(ts);
 	ret = s3908_configure(ts);

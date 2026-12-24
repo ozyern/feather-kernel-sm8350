@@ -1934,7 +1934,7 @@ err_detach:
 	dma_buf_detach(secheap_buf->buf,
 		secheap_buf->attach);
 err_put:
-	dma_buf_put(secheap_buf->buf);
+	secheap_buf->buf = NULL;
 err_out:
 	mutex_unlock(&iommu_cb_set.cb_info[idx].lock);
 	return rc;
@@ -1985,7 +1985,8 @@ int cam_smmu_release_sec_heap(int32_t smmu_hdl)
 	dma_buf_unmap_attachment_unlocked(secheap_buf->attach,
 		secheap_buf->table, DMA_BIDIRECTIONAL);
 	dma_buf_detach(secheap_buf->buf, secheap_buf->attach);
-	dma_buf_put(secheap_buf->buf);
+	/* The memory manager owns the reference and drops it. */
+	secheap_buf->buf = NULL;
 	iommu_cb_set.cb_info[idx].is_secheap_allocated = false;
 	mutex_unlock(&iommu_cb_set.cb_info[idx].lock);
 

@@ -89,39 +89,6 @@ static const struct drm_fb_helper_funcs msm_fbdev_helper_funcs = {
 	.fb_dirty = msm_fbdev_fb_dirty,
 };
 
-/* CPU-written scanout on the same KMS path used by the panel. */
-static void martini_fbdev_test_pattern(struct fb_info *fbi,
-				     const struct drm_framebuffer *fb)
-{
-	const u32 colors[2][2] = { { 0xff0000, 0x00ff00 }, { 0x0000ff, 0xffff00 } };
-	unsigned int x, y, mid_x = fb->width / 2, mid_y = fb->height / 2;
-	unsigned int pitch = fbi->fix.line_length;
-
-	if (!of_machine_is_compatible("oplus,sm8350"))
-		return;
-	if (fb->format->format != DRM_FORMAT_XRGB8888 || fb->height == 0 ||
-	    fb->width > pitch / sizeof(u32) || pitch % sizeof(u32) ||
-	    pitch > fbi->screen_size / fb->height) {
-		pr_warn("martini_fbdev: unsupported test framebuffer format or pitch\n");
-		return;
-	}
-
-	for (y = 0; y < fb->height; y++) {
-		u32 *row = (u32 *)(fbi->screen_buffer + (size_t)y * pitch);
-
-		for (x = 0; x < fb->width; x++) {
-			if ((x >= mid_x && x < mid_x + 8) ||
-			    (y >= mid_y && y < mid_y + 8))
-				row[x] = 0xffffff;
-			else
-				row[x] = colors[y >= mid_y][x >= mid_x];
-		}
-	}
-	dma_wmb();
-	pr_info("martini_fbdev: RGBY test pattern ready %ux%u pitch=%u\n",
-		fb->width, fb->height, pitch);
-}
-
 int msm_fbdev_driver_fbdev_probe(struct drm_fb_helper *helper,
 				 struct drm_fb_helper_surface_size *sizes)
 {
@@ -179,8 +146,6 @@ int msm_fbdev_driver_fbdev_probe(struct drm_fb_helper *helper,
 	fbi->screen_size = bo->size;
 	fbi->fix.smem_start = paddr;
 	fbi->fix.smem_len = bo->size;
-
-	martini_fbdev_test_pattern(fbi, fb);
 
 	DBG("par=%p, %dx%d", fbi->par, fbi->var.xres, fbi->var.yres);
 	DBG("allocated %dx%d fb", fb->width, fb->height);

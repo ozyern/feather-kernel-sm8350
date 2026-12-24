@@ -29,3 +29,6 @@ CONFIG_QCOM_SMP2P_SLEEPSTATE=y
 CONFIG_OPLUS_SENSOR_DEVINFO=y
 # The profile above boots with every idle clock, supply and trace left on.
 CONFIG_CMDLINE="printk.devkmsg=on printk.time=1 rdinit=/init bootconfig msm.skip_gpu=1 pci=realloc"
+
+# Counts of the deep sleep states
+CONFIG_QCOM_STATS=y
