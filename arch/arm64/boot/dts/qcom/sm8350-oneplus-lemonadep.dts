@@ -16,10 +16,10 @@
 	oplus,stock-component = "synaptics-s3908";
 	/delete-property/ oplus,pcb_range;
 
-	/* No power switch on GPIO 166 here. Off until the sensor is brought up. */
+	/* The sensor is powered by pm8350c L11 alone, GPIO 166 is not wired. */
 	fingerprint {
 		/delete-property/ power-gpios;
-		status = "disabled";
+		pinctrl-0 = <0xf1>, <0xf3>;
 	};
 };
 
@@ -74,16 +74,28 @@
 	};
 };
 
+/* I/O supply of the motion and light sensors behind the sensor DSP. */
+&{/soc@0/rsc@18200000/regulators-1} {
+	ldo2 {
+		regulator-name = "pm8350c_l2";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+};
+
+/* Laser autofocus sensor on the touch bus, always on in the stock tree too. */
+&{/soc@0/geniqup@ac0000/i2c@a94000/pmic@8/regulators/ldo3} {
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <2800000>;
+	regulator-always-on;
+};
+
 &{/soc@0/geniqup@9c0000/i2c@990000/touchscreen@4b} {
 	vio-supply = <&touch_vio>;
 	vdd-supply = <&touch_vdd>;
 	/delete-property/ touchscreen-size-x;
 	/delete-property/ touchscreen-size-y;
-};
-
-/* Sensor, EEPROM and OIS wiring is board specific. */
-&{/soc@0/camera-subsys} {
-	status = "disabled";
 };
 
 /*
@@ -151,7 +163,7 @@
 	status = "okay";
 };
 
-/* The charger and the gauge hang off the application processor here. */
+/* The application processor reads the gauge here, the ADSP runs the charger. */
 &{/soc@0/geniqup@9c0000/i2c@988000} {
 	clock-frequency = <100000>;
 	status = "okay";
@@ -165,3 +177,5 @@
 &{/pmic-glink} {
 	oplus,gauge = <&gauge>;
 };
+
+#include "sm8350-oneplus-lemonadep-camera.dtsi"
