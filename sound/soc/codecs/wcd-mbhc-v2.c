@@ -1467,6 +1467,10 @@ int wcd_dt_parse_mbhc_data(struct device *dev, struct wcd_mbhc_config *cfg)
 	else
 		cfg->gnd_swh = true;
 
+	/* There is no socket, plugs are reported by the USB-C port. */
+	if (of_property_read_bool(np, "qcom,mbhc-usbc-audio-supported"))
+		cfg->typec_analog_mux = true;
+
 	ret = of_property_read_u32(np, "qcom,mbhc-headset-vthreshold-microvolt",
 				   &microvolt);
 	if (ret)
