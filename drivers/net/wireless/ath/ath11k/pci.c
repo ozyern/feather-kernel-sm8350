@@ -7,6 +7,7 @@
 #include <linux/gpio/consumer.h>
 #include <linux/irq.h>
 #include <linux/pm_wakeirq.h>
+#include <linux/miscdevice.h>
 #include <linux/module.h>
 #include <linux/msi.h>
 #include <linux/pci.h>
@@ -1300,6 +1301,27 @@ err_free_core:
 	return ret;
 }
 
+/*
+ * The Wi-Fi HAL of the stock images turns the vendor driver on and off through
+ * /dev/wlan and does not start without it. There is nothing to load here.
+ */
+static ssize_t ath11k_wlan_ctrl_write(struct file *file, const char __user *buf,
+				      size_t count, loff_t *ppos)
+{
+	return count;
+}
+
+static const struct file_operations ath11k_wlan_ctrl_fops = {
+	.owner = THIS_MODULE,
+	.write = ath11k_wlan_ctrl_write,
+};
+
+static struct miscdevice ath11k_wlan_ctrl = {
+	.minor = MISC_DYNAMIC_MINOR,
+	.name = "wlan",
+	.fops = &ath11k_wlan_ctrl_fops,
+};
+
 static void ath11k_pci_remove(struct pci_dev *pdev)
 {
 	struct ath11k_base *ab = pci_get_drvdata(pdev);
@@ -1430,6 +1452,8 @@ static int ath11k_pci_init(void)
 	if (ret)
 		pr_err("failed to register ath11k pci driver: %d\n",
 		       ret);
+	else if (of_machine_is_compatible("oplus,sm8350") && misc_register(&ath11k_wlan_ctrl))
+		pr_warn("ath11k_pci: failed to register /dev/wlan\n");
 
 	return ret;
 }
@@ -1437,6 +1461,8 @@ module_init(ath11k_pci_init);
 
 static void ath11k_pci_exit(void)
 {
+	if (ath11k_wlan_ctrl.this_device)
+		misc_deregister(&ath11k_wlan_ctrl);
 	pci_unregister_driver(&ath11k_pci_driver);
 }
 

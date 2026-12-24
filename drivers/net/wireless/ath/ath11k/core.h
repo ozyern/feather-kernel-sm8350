@@ -837,6 +837,12 @@ struct ath11k_board_data {
 	size_t len;
 };
 
+enum ath11k_stock_file {
+	ATH11K_STOCK_BDF,
+	ATH11K_STOCK_REGDB,
+	ATH11K_STOCK_FILES,
+};
+
 struct ath11k_pci_ops {
 	int (*wakeup)(struct ath11k_base *ab);
 	void (*release)(struct ath11k_base *ab);
@@ -1075,6 +1081,9 @@ struct ath11k_base {
 	enum ath11k_pm_policy pm_policy;
 	enum ath11k_pm_policy actual_pm_policy;
 	struct notifier_block pm_nb;
+
+	/* stock board data and regdb, kept for resume */
+	const struct firmware *stock_fw[ATH11K_STOCK_FILES];
 
 	/* must be last */
 	u8 drv_priv[] __aligned(sizeof(void *));

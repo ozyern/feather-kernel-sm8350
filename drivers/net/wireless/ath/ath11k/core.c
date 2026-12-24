@@ -1897,18 +1897,29 @@ int ath11k_core_fetch_board_data_api_1(struct ath11k_base *ab,
 }
 
 #define BOARD_NAME_SIZE 200
-/* Stock images keep the board data and regdb without a directory prefix. */
-static int ath11k_core_fetch_stock_file(struct ath11k_base *ab,
-					struct ath11k_board_data *bd, const char *name)
+/*
+ * Stock images keep the board data and regdb without a directory prefix. The
+ * chip loses power in system sleep and wants them again on resume, when user
+ * space is still frozen, so hold on to them until the device goes away.
+ */
+static int ath11k_core_fetch_stock_file(struct ath11k_base *ab, struct ath11k_board_data *bd,
+					enum ath11k_stock_file file, const char *name)
 {
+	const struct firmware **fw = &ab->stock_fw[file];
 	int ret;
 
-	ret = firmware_request_nowarn(&bd->fw, name, ab->dev);
-	if (ret)
-		return ret;
+	if (!*fw) {
+		ret = firmware_request_nowarn(fw, name, ab->dev);
+		if (ret) {
+			*fw = NULL;
+			return ret;
+		}
+	}
 
-	bd->data = bd->fw->data;
-	bd->len = bd->fw->size;
+	/* Not owned by the board data, ath11k_core_free_bdf() must not drop it. */
+	bd->fw = ERR_PTR(-ENOENT);
+	bd->data = (*fw)->data;
+	bd->len = (*fw)->size;
 	return 0;
 }
 
@@ -2002,7 +2013,8 @@ int ath11k_core_fetch_bdf(struct ath11k_base *ab, struct ath11k_board_data *bd)
 
 		ret = ath11k_core_fetch_board_data_api_1(ab, bd, stock_bdf);
 		if (ret)
-			ret = ath11k_core_fetch_stock_file(ab, bd, stock_bdf);
+			ret = ath11k_core_fetch_stock_file(ab, bd, ATH11K_STOCK_BDF,
+							   stock_bdf);
 		if (!ret) {
 			ath11k_info(ab, "using stock Martini BDF %s\n", stock_bdf);
 			goto exit;
@@ -2073,7 +2085,8 @@ int ath11k_core_fetch_regdb(struct ath11k_base *ab, struct ath11k_board_data *bd
 
 	ret = ath11k_core_fetch_board_data_api_1(ab, bd, ATH11K_REGDB_FILE_NAME);
 	if (ret && ab->hw_rev == ATH11K_HW_WCN6855_HW11)
-		ret = ath11k_core_fetch_stock_file(ab, bd, ATH11K_REGDB_FILE_NAME);
+		ret = ath11k_core_fetch_stock_file(ab, bd, ATH11K_STOCK_REGDB,
+						   ATH11K_REGDB_FILE_NAME);
 	if (ret)
 		ath11k_dbg(ab, ATH11K_DBG_BOOT, "failed to fetch %s from %s\n",
 			   ATH11K_REGDB_FILE_NAME, ab->hw_params.fw.dir);
@@ -2840,6 +2853,11 @@ EXPORT_SYMBOL(ath11k_core_deinit);
 
 void ath11k_core_free(struct ath11k_base *ab)
 {
+	int i;
+
+	for (i = 0; i < ATH11K_STOCK_FILES; i++)
+		release_firmware(ab->stock_fw[i]);
+
 	destroy_workqueue(ab->workqueue_aux);
 	destroy_workqueue(ab->workqueue);
 
