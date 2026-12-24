@@ -18,6 +18,8 @@
 #include <linux/slab.h>
 #include <linux/workqueue.h>
 #include <linux/platform_device.h>
+#include <linux/pm_domain.h>
+#include <linux/pm_runtime.h>
 #include <linux/soc/qcom/llcc-qcom.h>
 #include <linux/qcom_scm.h>
 #include <linux/soc/qcom/smem.h>
@@ -2022,7 +2024,7 @@ static int iris_hfi_core_init(void *device)
 
 	dev = device;
 
-	pr_info("CVP_INIT: core_init enter\n");
+	pr_debug("CVP_INIT: core_init enter\n");
 
 	mutex_lock(&dev->lock);
 
@@ -2051,9 +2053,9 @@ static int iris_hfi_core_init(void *device)
 		dev->cvp_hal_data->register_base);
 
 
-	pr_info("CVP_INIT: __interface_queues_init enter\n");
+	pr_debug("CVP_INIT: __interface_queues_init enter\n");
 	rc = __interface_queues_init(dev);
-	pr_info("CVP_INIT: __interface_queues_init rc=%d qtbl_iova=0x%llx\n", rc, (unsigned long long)dev->iface_q_table.align_device_addr);
+	pr_debug("CVP_INIT: __interface_queues_init rc=%d qtbl_iova=0x%llx\n", rc, (unsigned long long)dev->iface_q_table.align_device_addr);
 	if (rc) {
 		dprintk(CVP_ERR, "failed to init queues\n");
 		rc = -ENOMEM;
@@ -2061,15 +2063,15 @@ static int iris_hfi_core_init(void *device)
 	}
 
 	rc = msm_cvp_map_ipcc_regs(&ipcc_iova);
-	pr_info("CVP_INIT: map_ipcc rc=%d ipcc_iova=0x%x\n", rc, ipcc_iova);
+	pr_debug("CVP_INIT: map_ipcc rc=%d ipcc_iova=0x%x\n", rc, ipcc_iova);
 	if (!rc) {
 		dprintk(CVP_CORE, "IPCC iova 0x%x\n", ipcc_iova);
 		__write_register(dev, CVP_MMAP_ADDR, ipcc_iova);
 	}
 
-	pr_info("CVP_INIT: __boot_firmware enter\n");
+	pr_debug("CVP_INIT: __boot_firmware enter\n");
 	rc = __boot_firmware(dev);
-	pr_info("CVP_INIT: __boot_firmware rc=%d\n", rc);
+	pr_debug("CVP_INIT: __boot_firmware rc=%d\n", rc);
 	if (rc) {
 		dprintk(CVP_ERR, "Failed to start core\n");
 		rc = -ENODEV;
@@ -3387,7 +3389,6 @@ static inline void __disable_unprepare_clks(struct iris_hfi_device *device)
 
 static int reset_ahb2axi_bridge(struct iris_hfi_device *device)
 {
-	return 0;
 	int rc, i;
 	enum power_state s;
 
@@ -3396,6 +3397,9 @@ static int reset_ahb2axi_bridge(struct iris_hfi_device *device)
 		rc = -EINVAL;
 		goto failed_to_reset;
 	}
+
+	if (!device->res->pds)
+		return 0;
 
 	if (device->power_enabled)
 		s = CVP_POWER_ON;
@@ -3529,12 +3533,20 @@ static void __deinit_regulators(struct iris_hfi_device *device)
 			rinfo->regulator = NULL;
 		}
 	}
+	dev_pm_domain_detach_list(device->res->pds);
+	device->res->pds = NULL;
 }
 
 static int __init_regulators(struct iris_hfi_device *device)
 {
 	int rc = 0;
 	struct regulator_info *rinfo = NULL;
+	static const char * const pd_names[] = { "cvp", "cvp-core" };
+	const struct dev_pm_domain_attach_data pd_data = {
+		.pd_names = pd_names,
+		.num_pd_names = ARRAY_SIZE(pd_names),
+		.pd_flags = PD_FLAG_NO_DEV_LINK,
+	};
 
 	iris_hfi_for_each_regulator(device, rinfo) {
 		rinfo->regulator = regulator_get(&device->res->pdev->dev,
@@ -3544,6 +3556,16 @@ static int __init_regulators(struct iris_hfi_device *device)
 			dprintk(CVP_ERR, "Failed to get regulator: %s\n",
 					rinfo->name);
 			rinfo->regulator = NULL;
+			goto err_reg_get;
+		}
+	}
+
+	if (device->res->sw_power_collapsible && !device->res->pds) {
+		rc = dev_pm_domain_attach_list(&device->res->pdev->dev,
+					       &pd_data, &device->res->pds);
+		if (rc != ARRAY_SIZE(pd_names)) {
+			dprintk(CVP_ERR, "Failed to get power domains %d\n", rc);
+			rc = rc < 0 ? rc : -ENODEV;
 			goto err_reg_get;
 		}
 	}
@@ -3764,6 +3786,19 @@ static int __enable_regulators(struct iris_hfi_device *device)
 		c++;
 	}
 
+	if (device->res->pds) {
+		struct device **pd = device->res->pds->pd_devs;
+
+		rc = pm_runtime_resume_and_get(pd[0]);
+		if (rc)
+			goto err_reg_enable_failed;
+		rc = pm_runtime_resume_and_get(pd[1]);
+		if (rc) {
+			pm_runtime_put_sync(pd[0]);
+			goto err_reg_enable_failed;
+		}
+	}
+
 	return 0;
 
 err_reg_enable_failed:
@@ -3778,6 +3813,13 @@ static int __disable_regulators(struct iris_hfi_device *device)
 	struct regulator_info *rinfo;
 
 	dprintk(CVP_PWR, "Disabling regulators\n");
+
+	if (device->res->pds) {
+		struct device **pd = device->res->pds->pd_devs;
+
+		pm_runtime_put_sync(pd[1]);
+		pm_runtime_put_sync(pd[0]);
+	}
 
 	iris_hfi_for_each_regulator_reverse(device, rinfo) {
 		__disable_regulator(rinfo, device);
@@ -4134,8 +4176,6 @@ err_tzbsp_suspend:
 
 static void power_off_iris2(struct iris_hfi_device *device)
 {
-	pr_info("CVP_INIT: R263 skipping power_off_iris2\n");
-	return;
 	u32 lpi_status, reg_status = 0, count = 0, max_count = 1000;
 	u32 pc_ready, wfi_status, sbm_ln0_low;
 	u32 main_sbm_ln0_low, main_sbm_ln1_high;
@@ -4254,9 +4294,9 @@ static inline int __resume(struct iris_hfi_device *device)
 	}
 
 	dprintk(CVP_PWR, "Resuming from power collapse\n");
-	pr_info("CVP_INIT: __iris_power_on enter\n");
+	pr_debug("CVP_INIT: __iris_power_on enter\n");
 	rc = __iris_power_on(device);
-	pr_info("CVP_INIT: __iris_power_on rc=%d\n", rc);
+	pr_debug("CVP_INIT: __iris_power_on rc=%d\n", rc);
 	if (rc) {
 		dprintk(CVP_ERR, "Failed to power on cvp\n");
 		goto err_iris_power_on;
@@ -4336,9 +4376,9 @@ static int __load_fw(struct iris_hfi_device *device)
 		goto fail_init_pkt;
 	}
 
-	pr_info("CVP_INIT: __iris_power_on enter\n");
+	pr_debug("CVP_INIT: __iris_power_on enter\n");
 	rc = __iris_power_on(device);
-	pr_info("CVP_INIT: __iris_power_on rc=%d\n", rc);
+	pr_debug("CVP_INIT: __iris_power_on rc=%d\n", rc);
 	if (rc) {
 		dprintk(CVP_ERR, "Failed to power on iris in in load_fw\n");
 		goto fail_iris_power_on;
@@ -4346,9 +4386,9 @@ static int __load_fw(struct iris_hfi_device *device)
 
 	if ((!device->res->use_non_secure_pil && !device->res->firmware_base)
 			|| device->res->use_non_secure_pil) {
-		pr_info("CVP_INIT: load_cvp_fw_impl enter\n");
+		pr_debug("CVP_INIT: load_cvp_fw_impl enter\n");
 		rc = load_cvp_fw_impl(device);
-		pr_info("CVP_INIT: load_cvp_fw_impl rc=%d\n", rc);
+		pr_debug("CVP_INIT: load_cvp_fw_impl rc=%d\n", rc);
 		if (rc)
 			goto fail_load_fw;
 	}
@@ -4356,7 +4396,7 @@ static int __load_fw(struct iris_hfi_device *device)
 	return rc;
 
 fail_load_fw:
-	pr_info("CVP_INIT: R263 fail_load_fw skipping power_off+deinit\n");
+	call_iris_op(device, power_off, device);
 	return rc;
 fail_iris_power_on:
 fail_init_pkt:
@@ -4385,7 +4425,8 @@ static void __unload_fw(struct iris_hfi_device *device)
 		device->ipcc_dev = NULL;
 	}
 	__interface_queues_release(device);
-	/* Keep the existing clock/power votes until collapse is ported. */
+	/* The resources are kept for the next load, see __load_fw(). */
+	call_iris_op(device, power_off, device);
 
 	dprintk(CVP_WARN, "Firmware unloaded\n");
 }

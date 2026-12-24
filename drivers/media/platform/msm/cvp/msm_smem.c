@@ -112,7 +112,7 @@ static int msm_dma_get_device_address(struct dma_buf *dbuf, u32 align,
 			rc = -ERANGE;
 			goto mem_map_sg_failed;
 		}
-		pr_info_ratelimited("CVP_MAP: exporter=%s bytes=%zu iova=%pad mapped=%zu entries=%u original=%u secure=%u cb=%s\n",
+		pr_debug_ratelimited("CVP_MAP: exporter=%s bytes=%zu iova=%pad mapped=%zu entries=%u original=%u secure=%u cb=%s\n",
 			dbuf->exp_name, dbuf->size, iova, mapped_size,
 			table->nents, table->orig_nents, !!(flags & SMEM_SECURE), cb->name);
 		mapping_info->dev = cb->dev;

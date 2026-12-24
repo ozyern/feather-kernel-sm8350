@@ -463,20 +463,20 @@ static int cvp_fence_proc(struct msm_cvp_inst *inst,
 	sq = &inst->session_queue_fence;
 	ktid = pkt->client_data.kdata;
 
-	pr_info_ratelimited("CVP_FRAME: wait id=%llu type=%#x fences=%u outputs=%u\n",
+	pr_debug_ratelimited("CVP_FRAME: wait id=%llu type=%#x fences=%u outputs=%u\n",
 		fc->frame_id, pkt->packet_type, fc->num_fences, fc->output_index);
 	rc = cvp_synx_ops(inst, CVP_INPUT_SYNX, fc, &synx_state);
-	pr_info_ratelimited("CVP_FRAME: wait ret=%d state=%d\n", rc, synx_state);
+	pr_debug_ratelimited("CVP_FRAME: wait ret=%d state=%d\n", rc, synx_state);
 	if (rc) {
 		msm_cvp_unmap_frame(inst, pkt->client_data.kdata);
 		goto exit;
 	}
 
-	pr_info_ratelimited("CVP_FRAME: send id=%llu type=%#x size=%u\n",
+	pr_debug_ratelimited("CVP_FRAME: send id=%llu type=%#x size=%u\n",
 		fc->frame_id, pkt->packet_type, pkt->size);
 	rc = call_hfi_op(hdev, session_send, (void *)inst->session,
 			(struct cvp_kmd_hfi_packet *)pkt);
-	pr_info_ratelimited("CVP_FRAME: send ret=%d\n", rc);
+	pr_debug_ratelimited("CVP_FRAME: send ret=%d\n", rc);
 	if (rc) {
 		dprintk(CVP_ERR, "%s %s: Failed in call_hfi_op %d, %x\n",
 			current->comm, __func__, pkt->size, pkt->packet_type);
@@ -496,7 +496,7 @@ static int cvp_fence_proc(struct msm_cvp_inst *inst,
 		clock_check = true;
 	}
 	hfi_err = hdr.error_type;
-	pr_info_ratelimited("CVP_FRAME: response id=%llu ret=%d error=%#x\n",
+	pr_debug_ratelimited("CVP_FRAME: response id=%llu ret=%d error=%#x\n",
 		fc->frame_id, rc, hfi_err);
 	if (rc) {
 		dprintk(CVP_ERR, "%s %s: cvp_wait_process_message rc %d\n",
@@ -521,10 +521,10 @@ static int cvp_fence_proc(struct msm_cvp_inst *inst,
 	}
 
 exit:
-	pr_info_ratelimited("CVP_FRAME: signal id=%llu state=%d\n",
+	pr_debug_ratelimited("CVP_FRAME: signal id=%llu state=%d\n",
 		fc->frame_id, synx_state);
 	rc = cvp_synx_ops(inst, CVP_OUTPUT_SYNX, fc, &synx_state);
-	pr_info_ratelimited("CVP_FRAME: signal ret=%d\n", rc);
+	pr_debug_ratelimited("CVP_FRAME: signal ret=%d\n", rc);
 	if (clock_check)
 		cvp_check_clock(inst,
 			(struct cvp_hfi_msg_session_hdr_ext *)&hdr);

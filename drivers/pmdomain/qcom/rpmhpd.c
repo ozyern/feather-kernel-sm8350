@@ -477,19 +477,72 @@ static const struct rpmhpd_desc sm8250_desc = {
 	.num_pds = ARRAY_SIZE(sm8250_rpmhpds),
 };
 
+/*
+ * On SM8350 MXC feeds the memories of the multimedia blocks. It has to be at
+ * least at the level of MX, and MX at least at the level of CX and MMCX. With
+ * MXC off the GDSCs of some camera blocks never report that they are on.
+ */
+static struct rpmhpd sm8350_mx_ao;
+static struct rpmhpd sm8350_mx = {
+	.pd = { .name = "mx", },
+	.peer = &sm8350_mx_ao,
+	.parent = &mxc.pd,
+	.res_name = "mx.lvl",
+};
+
+static struct rpmhpd sm8350_mx_ao = {
+	.pd = { .name = "mx_ao", },
+	.active_only = true,
+	.peer = &sm8350_mx,
+	.parent = &mxc_ao.pd,
+	.res_name = "mx.lvl",
+};
+
+static struct rpmhpd sm8350_cx_ao;
+static struct rpmhpd sm8350_cx = {
+	.pd = { .name = "cx", },
+	.peer = &sm8350_cx_ao,
+	.parent = &sm8350_mx.pd,
+	.res_name = "cx.lvl",
+};
+
+static struct rpmhpd sm8350_cx_ao = {
+	.pd = { .name = "cx_ao", },
+	.active_only = true,
+	.peer = &sm8350_cx,
+	.parent = &sm8350_mx_ao.pd,
+	.res_name = "cx.lvl",
+};
+
+static struct rpmhpd sm8350_mmcx_ao;
+static struct rpmhpd sm8350_mmcx = {
+	.pd = { .name = "mmcx", },
+	.peer = &sm8350_mmcx_ao,
+	.parent = &sm8350_mx.pd,
+	.res_name = "mmcx.lvl",
+};
+
+static struct rpmhpd sm8350_mmcx_ao = {
+	.pd = { .name = "mmcx_ao", },
+	.active_only = true,
+	.peer = &sm8350_mmcx,
+	.parent = &sm8350_mx_ao.pd,
+	.res_name = "mmcx.lvl",
+};
+
 /* SM8350 Power domains */
 static struct rpmhpd *sm8350_rpmhpds[] = {
-	[RPMHPD_CX] = &cx_w_mx_parent,
-	[RPMHPD_CX_AO] = &cx_ao_w_mx_parent,
+	[RPMHPD_CX] = &sm8350_cx,
+	[RPMHPD_CX_AO] = &sm8350_cx_ao,
 	[RPMHPD_EBI] = &ebi,
 	[RPMHPD_GFX] = &gfx,
 	[RPMHPD_LCX] = &lcx,
 	[RPMHPD_LMX] = &lmx,
-	[RPMHPD_MMCX] = &mmcx,
-	[RPMHPD_MMCX_AO] = &mmcx_ao,
+	[RPMHPD_MMCX] = &sm8350_mmcx,
+	[RPMHPD_MMCX_AO] = &sm8350_mmcx_ao,
 	[RPMHPD_MSS] = &mss,
-	[RPMHPD_MX] = &mx,
-	[RPMHPD_MX_AO] = &mx_ao,
+	[RPMHPD_MX] = &sm8350_mx,
+	[RPMHPD_MX_AO] = &sm8350_mx_ao,
 	[RPMHPD_MXC] = &mxc,
 	[RPMHPD_MXC_AO] = &mxc_ao,
 };

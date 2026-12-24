@@ -3,6 +3,7 @@
  * Copyright (c) 2017-2021, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/pm_domain.h>
 #include <linux/io.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
@@ -17,6 +18,14 @@ int cam_ipe_transfer_gdsc_control(struct cam_hw_soc_info *soc_info)
 {
 	int i;
 	int rc;
+
+	/* The power domain of the core replaces the regulator. */
+	if (soc_info->dev->pm_domain) {
+		rc = dev_pm_genpd_set_hwmode(soc_info->dev, true);
+		if (rc && rc != -EOPNOTSUPP)
+			CAM_ERR(CAM_ICP, "Power domain set mode failed %d", rc);
+		return rc == -EOPNOTSUPP ? 0 : rc;
+	}
 
 	for (i = 0; i < soc_info->num_rgltr; i++) {
 		if (!soc_info->rgltr[i])
@@ -44,6 +53,14 @@ int cam_ipe_get_gdsc_control(struct cam_hw_soc_info *soc_info)
 {
 	int i;
 	int rc;
+
+	/* The power domain of the core replaces the regulator. */
+	if (soc_info->dev->pm_domain) {
+		rc = dev_pm_genpd_set_hwmode(soc_info->dev, false);
+		if (rc && rc != -EOPNOTSUPP)
+			CAM_ERR(CAM_ICP, "Power domain set mode failed %d", rc);
+		return rc == -EOPNOTSUPP ? 0 : rc;
+	}
 
 	for (i = 0; i < soc_info->num_rgltr; i++) {
 		if (!soc_info->rgltr[i])

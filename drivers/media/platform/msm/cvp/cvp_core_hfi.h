@@ -145,6 +145,7 @@ struct cvp_iface_q_info {
 		__from) \
 	for (__thing = &(__device)->res->\
 			__thingy##_set.__thingy##_tbl[__from]; \
+		(__device)->res->__thingy##_set.count && \
 		__thing >= &(__device)->res->__thingy##_set.__thingy##_tbl[0]; \
 		--__thing)
 

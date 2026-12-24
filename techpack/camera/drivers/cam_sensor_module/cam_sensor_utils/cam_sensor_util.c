@@ -89,6 +89,15 @@ int32_t cam_sensor_util_regulator_powerup(struct cam_hw_soc_info *soc_info)
 	int32_t i, rc = 0;
 	/* Initialize regulators to default parameters */
 	for (i = 0; i < soc_info->num_rgltr; i++) {
+		/*
+		 * cam_clk is the titan_top GDSC. It is a power domain here, so
+		 * a dummy regulator would hide it from the MCLK power sequence.
+		 */
+		if (soc_info->dev->pm_domain &&
+		    !strcmp(soc_info->rgltr_name[i], "cam_clk")) {
+			soc_info->rgltr[i] = NULL;
+			continue;
+		}
 		soc_info->rgltr[i] = devm_regulator_get(soc_info->dev,
 					soc_info->rgltr_name[i]);
 		if (IS_ERR_OR_NULL(soc_info->rgltr[i])) {

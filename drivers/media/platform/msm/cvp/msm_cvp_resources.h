@@ -152,6 +152,8 @@ struct msm_cvp_platform_resources {
 	uint32_t max_load;
 	struct platform_device *pdev;
 	struct regulator_set regulator_set;
+	/* controller and core power domain, used instead of regulators */
+	struct dev_pm_domain_list *pds;
 	struct clock_set clock_set;
 	struct bus_set bus_set;
 	struct reset_set reset_set;
