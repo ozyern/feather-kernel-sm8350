@@ -179,3 +179,37 @@
 };
 
 #include "sm8350-oneplus-lemonadep-camera.dtsi"
+
+/* Analog headsets only come through the USB-C port. */
+&{/audio-codec} {
+	qcom,mbhc-usbc-audio-supported;
+};
+
+/* Dropout voltages of the stock tree, L1 is out of reach with the defaults. */
+&{/soc@0/geniqup@ac0000/i2c@a94000/pmic@8/regulators/ldo1} {
+	qcom,min-dropout-voltage = <100000>;
+};
+
+&{/soc@0/geniqup@ac0000/i2c@a94000/pmic@8/regulators/ldo2} {
+	qcom,min-dropout-voltage = <150000>;
+};
+
+&{/soc@0/geniqup@ac0000/i2c@a94000/pmic@8/regulators/ldo3} {
+	qcom,min-dropout-voltage = <200000>;
+};
+
+&{/soc@0/geniqup@ac0000/i2c@a94000/pmic@8/regulators/ldo4} {
+	qcom,min-dropout-voltage = <200000>;
+};
+
+&{/soc@0/geniqup@ac0000/i2c@a94000/pmic@8/regulators/ldo5} {
+	qcom,min-dropout-voltage = <70000>;
+};
+
+&{/soc@0/geniqup@ac0000/i2c@a94000/pmic@8/regulators/ldo6} {
+	qcom,min-dropout-voltage = <200000>;
+};
+
+&{/soc@0/geniqup@ac0000/i2c@a94000/pmic@8/regulators/ldo7} {
+	qcom,min-dropout-voltage = <200000>;
+};
