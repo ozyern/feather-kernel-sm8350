@@ -249,6 +249,8 @@ static int s3908_recv(struct s3908 *ts)
 	if (ret != offset)
 		return ret < 0 ? ret : -EIO;
 	if (ts->rx[0] != TCM_MARKER) {
+		dev_info_ratelimited(&ts->client->dev, "bad header %*ph\n",
+				     min(offset, 8U), ts->rx);
 		trace_s3908_probe_stage("bad-header", -ENOMSG, ts->client->irq,
 					ts->command, ts->rx[0], 0, offset);
 		return -ENOMSG;
