@@ -2488,7 +2488,6 @@ static void remove_free_nid(struct f2fs_sb_info *sbi, nid_t nid)
 }
 
 #include "martini-f2fs-oplus-inode.inc"
-#include "martini-f2fs-format-audit.inc"
 
 static int scan_nat_block(struct f2fs_sb_info *sbi,
 			struct f2fs_nat_block *nat_blk, nid_t start_nid)

@@ -5462,12 +5462,6 @@ try_onemore:
 	if (err)
 		goto free_nm;
 
-	err = martini_f2fs_audit_checkpoint(sbi);
-	if (err) {
-		f2fs_err(sbi, "ColorOS checkpoint audit rejected mount: %d", err);
-		goto free_ino_entry;
-	}
-
 	/* read root inode and dentry */
 	root = f2fs_iget(sb, F2FS_ROOT_INO(sbi));
 	if (IS_ERR(root)) {
