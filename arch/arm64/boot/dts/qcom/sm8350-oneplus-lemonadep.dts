@@ -70,3 +70,39 @@
 &{/soc@0/remoteproc@a300000} {
 	firmware-name = "cdsp.mdt";
 };
+
+&{/soc@0/pinctrl@f100000} {
+	panel_bridge_default: panel-bridge-default-state {
+		output-pins {
+			pins = "gpio9", "gpio10";
+			function = "gpio";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		bypass-pins {
+			pins = "gpio11";
+			function = "gpio";
+			drive-strength = <2>;
+			bias-pull-down;
+		};
+	};
+};
+
+/* AMB670YF01 behind a Pixelworks Iris 5 kept in analog bypass. */
+&{/soc@0/display-subsystem@ae00000/dsi@ae94000/panel@0} {
+	compatible = "samsung,amb670yf01";
+	pinctrl-0 = <0xa0>, <&panel_bridge_default>;
+	/* pm8350c L8, shared with the sensors and always at 1.8 V */
+	bridge-supply = <0x4c>;
+	clocks = <0x2c 17>; /* RPMH_DIV_CLK1 */
+	clock-names = "bridge";
+	bridge-reset-gpios = <0x39 9 1>;
+	bridge-wakeup-gpios = <0x39 10 0>;
+	bridge-bypass-gpios = <0x39 11 0>;
+	/delete-property/ oneplus,diagnostic-max-brightness;
+	/delete-property/ oneplus,oled-bias-pmic;
+	/delete-property/ lab-supply;
+	/delete-property/ ibb-supply;
+	status = "okay";
+};

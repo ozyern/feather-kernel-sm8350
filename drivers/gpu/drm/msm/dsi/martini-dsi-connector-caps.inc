@@ -32,10 +32,49 @@ static int martini_dsi_add_blob(struct drm_connector *connector,
 	return 0;
 }
 
+struct martini_dsi_panel_caps {
+	const char *compatible;
+	const char *name;
+	unsigned long bit_clk_rate;
+	u32 transfer_time_us;
+	/* struct drm_panel_hdr_properties: enabled, WRGB x/y, peak, blackness */
+	u32 hdr[11];
+};
+
+static const struct martini_dsi_panel_caps martini_dsi_panels[] = {
+	{
+		.name = "samsung ams662zs01 fhd cmd mode dsc dsi panel",
+		.bit_clk_rate = 1100000000,
+		.transfer_time_us = 12000,
+		.hdr = { 1, 0x3d13, 0x4042, 0x84d0, 0x3e80, 0x33c2, 0x86c4,
+			 0x1d4c, 0xbb8, 5400000, 4000 },
+	}, {
+		.compatible = "samsung,amb670yf01",
+		.name = "samsung amb670yf01 dsc cmd mode panel",
+		.bit_clk_rate = 825600000,
+		.transfer_time_us = 6000,
+		.hdr = { 1, 15635, 16450, 34000, 16000, 13250, 34500,
+			 7500, 3000, 5400000, 2000 },
+	},
+};
+
+static const struct martini_dsi_panel_caps *martini_dsi_panel_caps(struct msm_dsi *dsi)
+{
+	struct device_node *node = dsi->next_bridge ? dsi->next_bridge->of_node : NULL;
+	int i;
+
+	for (i = 1; node && i < ARRAY_SIZE(martini_dsi_panels); i++)
+		if (of_device_is_compatible(node, martini_dsi_panels[i].compatible))
+			return &martini_dsi_panels[i];
+
+	return &martini_dsi_panels[0];
+}
+
 /* The vendor HAL uses these blobs to select the primary panel and mode. */
 static int martini_dsi_add_connector_caps(struct msm_dsi *dsi,
 					 struct drm_connector *connector)
 {
+	const struct martini_dsi_panel_caps *caps_info = martini_dsi_panel_caps(dsi);
 	struct drm_device *dev = connector->dev;
 	struct drm_dsc_config *dsc;
 	struct drm_display_mode mode = { };
@@ -49,8 +88,9 @@ static int martini_dsi_add_connector_caps(struct msm_dsi *dsi,
 
 	len = scnprintf(caps, sizeof(caps),
 			"display type=primary\ndisplay config=single display\n"
-			"panel name=samsung ams662zs01 fhd cmd mode dsc dsi panel\n"
+			"panel name=%s\n"
 			"panel mode=%s\nqsync support=false\ndfps support=false\n",
+			caps_info->name,
 			msm_dsi_is_cmd_mode(dsi) ? "command" : "video");
 	ret = martini_dsi_add_blob(connector, "capabilities", caps, len);
 	if (ret)
@@ -62,36 +102,26 @@ static int martini_dsi_add_connector_caps(struct msm_dsi *dsi,
 	 */
 	dsc = msm_dsi_get_dsc_config(dsi);
 	if (msm_dsi_is_cmd_mode(dsi) && dsc && dsc->pic_width == 1080 &&
-	    dsc->pic_height == 2400 && dsc->slice_count == 2) {
+	    dsc->slice_count == 2) {
 		mode.hdisplay = dsc->pic_width;
 		mode.vdisplay = dsc->pic_height;
 		drm_mode_set_name(&mode);
 		len = scnprintf(caps, sizeof(caps),
-				"mode_name=%s\nbit_clk_rate=1100000000\n"
+				"mode_name=%s\nbit_clk_rate=%lu\n"
 				"topology=sde_dualpipe_dscmerge\n"
-				"mdp_transfer_time_us=12000\nallowed_mode_switch=1\n",
-				mode.name);
+				"mdp_transfer_time_us=%u\nallowed_mode_switch=1\n",
+				mode.name, caps_info->bit_clk_rate,
+				caps_info->transfer_time_us);
 		ret = martini_dsi_add_blob(connector, "mode_properties", caps, len);
 		if (ret)
 			return ret;
 	}
 
-	/* Stock AMS662ZS01 DVT HDR10/HLG properties (struct drm_panel_hdr_properties) */
-	{
-		static const u32 ams662_hdr_props[11] = {
-			1, /* hdr_enabled */
-			/* [WX, WY, RX, RY, GX, GY, BX, BY] from stock-runtime-r38.dts */
-			0x3d13, 0x4042, 0x84d0, 0x3e80, 0x33c2, 0x86c4, 0x1d4c, 0xbb8,
-			0x5265c0, /* peak_brightness (5400000 = 540 nits * 10000) */
-			0xfa0,    /* blackness_level (4000 = 0.4 nits * 10000) */
-		};
-
-		ret = martini_dsi_add_blob(connector, "hdr_properties",
-					   (const char *)ams662_hdr_props,
-					   sizeof(ams662_hdr_props));
-		if (ret)
-			return ret;
-	}
+	ret = martini_dsi_add_blob(connector, "hdr_properties",
+				   (const char *)caps_info->hdr,
+				   sizeof(caps_info->hdr));
+	if (ret)
+		return ret;
 
 	property = drm_property_create_range(dev, DRM_MODE_PROP_ATOMIC,
 					     "RETIRE_FENCE", 0, U64_MAX);

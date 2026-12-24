@@ -1962,6 +1962,9 @@ static int dsi_host_attach(struct mipi_dsi_host *host,
 	if (!(dsi->mode_flags & MIPI_DSI_MODE_VIDEO) &&
      of_device_is_compatible(dsi->dev.of_node, "samsung,ams662zs01-dvt"))
 		msm_host->cmd_bit_clk_rate = 1100000000UL;
+	else if (!(dsi->mode_flags & MIPI_DSI_MODE_VIDEO) && dsi->hs_rate &&
+		 of_machine_is_compatible("oplus,sm8350"))
+		msm_host->cmd_bit_clk_rate = dsi->hs_rate;
 	if (dsi->dsc)
 		msm_host->dsc = dsi->dsc;
 
@@ -2174,6 +2177,8 @@ static int dsi_host_parse_lane_data(struct msm_dsi_host *msm_host,
 
 static int dsi_populate_dsc_params(struct msm_dsi_host *msm_host, struct drm_dsc_config *dsc)
 {
+	bool scr1 = msm_host->mode_flags & MIPI_DSI_MODE_DSC_SCR1;
+	u8 first_line_bpg_offset = dsc->first_line_bpg_offset;
 	int ret;
 
 	if (dsc->bits_per_pixel & 0xf) {
@@ -2205,12 +2210,16 @@ static int dsi_populate_dsc_params(struct msm_dsi_host *msm_host, struct drm_dsc
 	drm_dsc_set_const_params(dsc);
 	drm_dsc_set_rc_buf_thresh(dsc);
 
-	/* DPU supports only pre-SCR panels */
-	ret = drm_dsc_setup_rc_params(dsc, DRM_DSC_1_1_PRE_SCR);
+	/* The SCR1 parameters of DSC 1.1 are the DSC 1.2 RGB ones */
+	ret = drm_dsc_setup_rc_params(dsc, scr1 ? DRM_DSC_1_2_444 :
+				      DRM_DSC_1_1_PRE_SCR);
 	if (ret) {
 		DRM_DEV_ERROR(&msm_host->pdev->dev, "could not find DSC RC parameters\n");
 		return ret;
 	}
+
+	if (scr1 && first_line_bpg_offset)
+		dsc->first_line_bpg_offset = first_line_bpg_offset;
 
 	dsc->initial_scale_value = drm_dsc_initial_scale_value(dsc);
 	dsc->line_buf_depth = dsc->bits_per_component + 1;

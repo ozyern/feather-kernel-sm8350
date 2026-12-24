@@ -140,6 +140,8 @@ struct mipi_dsi_host *of_find_mipi_dsi_host_by_node(struct device_node *node);
 #define MIPI_DSI_HS_PKT_END_ALIGNED	BIT(12)
 /* Carry every DSC slice in one packet. */
 #define MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT	BIT(13)
+/* DSC 1.1 with the SCR1 rate control parameters, first line offset set by the panel */
+#define MIPI_DSI_MODE_DSC_SCR1		BIT(14)
 
 enum mipi_dsi_pixel_format {
 	MIPI_DSI_FMT_RGB888,

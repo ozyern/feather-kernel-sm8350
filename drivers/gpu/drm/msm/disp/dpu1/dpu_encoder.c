@@ -2098,12 +2098,16 @@ static void dpu_encoder_prep_dsc(struct dpu_encoder_virt *dpu_enc,
 	initial_lines = dpu_encoder_dsc_initial_line_calc(dsc, enc_ip_w);
 
 	/* The stock SM8350 hard DSC encoder needs four initial lines with
-	 * two 540-pixel slices merged into the AMS662ZS01 command stream.
+	 * two 540-pixel slices merged into the AMS662ZS01 or AMB670YF01
+	 * command stream.
 	 */
 	if (num_dsc == 2 && intf_ip_w == 1080 && enc_ip_w == 540 &&
 	    dsc->slice_count == 2 && dsc->slice_width == 540 &&
-	    dsc->slice_height == 30 && dsc->pic_height == 2400 &&
-	    dsc->bits_per_component == 8 && dsc->bits_per_pixel == (8 << 4) &&
+	    ((dsc->slice_height == 30 && dsc->pic_height == 2400 &&
+	      dsc->bits_per_component == 8) ||
+	     (dsc->slice_height == 36 && dsc->pic_height == 2412 &&
+	      dsc->bits_per_component == 10)) &&
+	    dsc->bits_per_pixel == (8 << 4) &&
 	    enc_master->intf_mode == INTF_MODE_CMD &&
 	    dpu_encoder_use_dsc_merge(enc_master->parent) &&
 	    of_machine_is_compatible("oplus,sm8350")) {
