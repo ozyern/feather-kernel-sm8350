@@ -49,3 +49,24 @@
 &{/reserved-memory/memory@e9700000} {
 	ftrace-size = <0x238000>;
 };
+
+/* Stock images live directly in /vendor/firmware and /vendor/firmware_mnt/image. */
+&{/soc@0/ipa@1e40000} {
+	firmware-name = "ipa_fws.mdt";
+};
+
+&{/soc@0/remoteproc@3000000} {
+	firmware-name = "adsp.mdt";
+};
+
+&{/soc@0/qcom,kgsl-3d0@3d00000/zap-shader} {
+	firmware-name = "a660_zap.mdt";
+};
+
+&{/soc@0/remoteproc@5c00000} {
+	firmware-name = "slpi.mdt";
+};
+
+&{/soc@0/remoteproc@a300000} {
+	firmware-name = "cdsp.mdt";
+};

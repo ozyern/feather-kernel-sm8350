@@ -603,8 +603,10 @@ fw_get_filesystem_firmware(struct device *device, struct fw_priv *fw_priv,
 			static const char modem_prefix[] = "qcom/oneplus/martini/modem.";
 			const char *name = fw_priv->fw_name;
 
+			/* Board trees may also name vendor images without a folder. */
 			if (!of_machine_is_compatible("oplus,sm8350") ||
-			    strncmp(name, modem_prefix, sizeof(modem_prefix) - 1))
+			    (strchr(name, '/') &&
+			     strncmp(name, modem_prefix, sizeof(modem_prefix) - 1)))
 				continue;
 
 			len = snprintf(path, PATH_MAX, "%s/%s%s", fw_path[i],
