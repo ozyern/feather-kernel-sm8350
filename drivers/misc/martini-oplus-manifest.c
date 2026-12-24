@@ -5,6 +5,7 @@
 #include <linux/of.h>
 #include <linux/printk.h>
 #include <linux/proc_fs.h>
+#include <linux/seq_file.h>
 #include <linux/string.h>
 
 static int __init martini_sim_mode(void)
@@ -36,6 +37,53 @@ static int __init martini_sim_mode(void)
 out:
 	of_node_put(chosen);
 	return ret;
+}
+
+static int oplus_project_show(struct seq_file *m, void *v)
+{
+	seq_puts(m, m->private);
+	return 0;
+}
+
+static char oplus_project_values[6][16] = {
+	/* Zero on retail units: no engineering build, not confidential. */
+	[4] = "0",
+	[5] = "0",
+};
+
+/* Board data of the bootloader, the ROM's project service reads it here. */
+static void __init oplus_project_entries(struct proc_dir_entry *dir)
+{
+	static const struct {
+		const char *name;
+		const char *key;
+		const char *prefix;
+	} entries[] = {
+		{ "prjName", "androidboot.prjname=", "" },
+		{ "pcbVersion", "androidboot.hw_version=", "" },
+		{ "RFType", "androidboot.rf_version=", "" },
+		{ "serialID", "androidboot.serialno=", "0x" },
+		{ "engVersion" },
+		{ "isConfidential" },
+	};
+	const char *args, *arg;
+	int i;
+
+	if (of_property_read_string(of_chosen, "bootargs", &args))
+		return;
+
+	for (i = 0; i < ARRAY_SIZE(entries); i++) {
+		if (entries[i].key) {
+			arg = strstr(args, entries[i].key);
+			if (!arg)
+				continue;
+			arg += strlen(entries[i].key);
+			snprintf(oplus_project_values[i], sizeof(oplus_project_values[i]),
+				 "%s%.*s", entries[i].prefix, (int)strcspn(arg, " "), arg);
+		}
+		proc_create_single_data(entries[i].name, 0444, dir, oplus_project_show,
+					oplus_project_values[i]);
+	}
 }
 
 static int __init martini_oplus_manifest_init(void)
@@ -76,6 +124,7 @@ static int __init martini_oplus_manifest_init(void)
 		proc_remove(network);
 		goto remove_version;
 	}
+	oplus_project_entries(version);
 	pr_notice("MARTINI618: stock ODM manifest links ready (%s)\n", mode ? "dsds" : "ssss");
 	return 0;
 
