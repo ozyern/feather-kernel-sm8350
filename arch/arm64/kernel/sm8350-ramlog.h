@@ -7,7 +7,9 @@
 #ifdef CONFIG_SM8350_BRINGUP
 #include <linux/arm-smccc.h>
 #include <linux/console.h>
+#include <linux/debugfs.h>
 #include <linux/io.h>
+#include <linux/kmsg_dump.h>
 #include <linux/sizes.h>
 #include <linux/string.h>
 
@@ -45,6 +47,49 @@ static struct console sm8350_ramlog_console = {
 	.index	= -1,
 };
 
+/*
+ * The console part keeps the start of the boot, and the 5.4 kernel may reuse it.
+ * A crash also stores its newest messages in the middle of the ftrace zone,
+ * which neither kernel writes. The next 6.18 boot shows them in debugfs as
+ * sm8350_last_crash. Boot with reboot=warm, a cold reset clears the memory.
+ */
+#define SM8350_CRASH_PHYS	0xe98f0000UL
+#define SM8350_CRASH_SIZE	(SZ_1M + SZ_512K)
+#define SM8350_CRASH_MAGIC	0x48535243 /* CRSH */
+
+static void __iomem *sm8350_crash;
+static struct debugfs_blob_wrapper sm8350_crash_blob;
+
+static void sm8350_ramlog_dump(struct kmsg_dumper *dumper, struct kmsg_dump_detail *detail)
+{
+	static char buf[SZ_4K];
+	struct kmsg_dump_iter iter;
+	size_t len, total = 0, pos = 8, room = SM8350_CRASH_SIZE - 8 - sizeof(buf);
+
+	if (!sm8350_crash || detail->reason > KMSG_DUMP_OOPS)
+		return;
+	kmsg_dump_rewind(&iter);
+	while (kmsg_dump_get_line(&iter, true, buf, sizeof(buf), &len))
+		total += len;
+	/* Skip old messages until the rest fits. */
+	kmsg_dump_rewind(&iter);
+	while (kmsg_dump_get_line(&iter, true, buf, sizeof(buf), &len)) {
+		if (total < room && pos + len <= SM8350_CRASH_SIZE) {
+			memcpy_toio(sm8350_crash + pos, buf, len);
+			pos += len;
+		}
+		total -= len;
+	}
+	writel(pos - 8, sm8350_crash + 4);
+	writel(SM8350_CRASH_MAGIC, sm8350_crash);
+	mb();
+}
+
+static struct kmsg_dumper sm8350_ramlog_dumper = {
+	.dump		= sm8350_ramlog_dump,
+	.max_reason	= KMSG_DUMP_OOPS,
+};
+
 static void __init sm8350_ramlog_init(void)
 {
 	sm8350_ramlog = early_ioremap(SM8350_RAMLOG_PHYS, SM8350_RAMLOG_EARLY);
@@ -59,6 +104,7 @@ static void __init sm8350_ramlog_init(void)
 #include <linux/reboot.h>
 #include <linux/sched/debug.h>
 #include <linux/timer.h>
+#include <linux/vmalloc.h>
 
 #define SM8350_WDT_CONTROL	0x86000005
 #define SM8350_WDT_PET		0x86000007
@@ -118,6 +164,20 @@ static int __init sm8350_bringup_init(void)
 		early_iounmap(early, SM8350_RAMLOG_EARLY);
 	}
 
+	sm8350_crash = ioremap_wc(SM8350_CRASH_PHYS, SM8350_CRASH_SIZE);
+	if (sm8350_crash) {
+		u32 size = readl(sm8350_crash + 4);
+
+		if (readl(sm8350_crash) == SM8350_CRASH_MAGIC && size <= SM8350_CRASH_SIZE - 8) {
+			sm8350_crash_blob.data = vmalloc(size);
+			if (sm8350_crash_blob.data) {
+				memcpy_fromio(sm8350_crash_blob.data, sm8350_crash + 8, size);
+				sm8350_crash_blob.size = size;
+			}
+		}
+		writel(0, sm8350_crash);
+		kmsg_dump_register(&sm8350_ramlog_dumper);
+	}
 	register_reboot_notifier(&sm8350_bringup_reboot_nb);
 	if (sm8350_reboot_after)
 		mod_timer(&sm8350_bringup_timer, jiffies + HZ);
@@ -126,6 +186,14 @@ static int __init sm8350_bringup_init(void)
 	return 0;
 }
 early_initcall(sm8350_bringup_init);
+
+static int __init sm8350_crash_debugfs(void)
+{
+	if (sm8350_crash_blob.size)
+		debugfs_create_blob("sm8350_last_crash", 0400, NULL, &sm8350_crash_blob);
+	return 0;
+}
+late_initcall(sm8350_crash_debugfs);
 #else
 static inline void sm8350_ramlog_init(void) { }
 #endif
