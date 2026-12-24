@@ -4,6 +4,8 @@
  * The 5.4 vendor kernel's pmsg zone starts here, so after a warm reset the log
  * is available there as /sys/fs/pstore/pmsg-ramoops-0.
  */
+#ifdef CONFIG_SM8350_BRINGUP
+#include <linux/arm-smccc.h>
 #include <linux/console.h>
 #include <linux/io.h>
 #include <linux/sizes.h>
@@ -14,7 +16,7 @@
 #define SM8350_RAMLOG_SIG	0x43474244 /* struct persistent_ram_buffer */
 
 static void __iomem *sm8350_ramlog;
-static u32 sm8350_ramlog_len;
+static u32 sm8350_ramlog_len = 16; /* after the head.S marker */
 
 /* Keep the oldest messages: the start of a failed boot matters most. */
 static void sm8350_ramlog_write(struct console *con, const char *s, unsigned int n)
@@ -46,12 +48,19 @@ static void __init sm8350_ramlog_init(void)
 		register_console(&sm8350_ramlog_console);
 }
 
-/* sm8350_reboot_after=<seconds>: bring-up aid, restart even if boot hangs. */
+/*
+ * head.S armed the hypervisor watchdog. Keep it fed until the limit given by
+ * sm8350_reboot_after=<seconds>, or turn it off when no limit is set.
+ */
 #include <linux/reboot.h>
 #include <linux/sched/debug.h>
 #include <linux/timer.h>
 
-static unsigned int sm8350_reboot_after __initdata;
+#define SM8350_WDT_CONTROL	0x86000005
+#define SM8350_WDT_PET		0x86000007
+#define SM8350_PET_SECS		10
+
+static unsigned int sm8350_reboot_after;
 
 static int __init sm8350_reboot_after_setup(char *arg)
 {
@@ -59,18 +68,33 @@ static int __init sm8350_reboot_after_setup(char *arg)
 }
 early_param("sm8350_reboot_after", sm8350_reboot_after_setup);
 
-static void sm8350_reboot_timeout(struct timer_list *t)
+static void sm8350_bringup_tick(struct timer_list *t)
 {
-	pr_emerg("SM8350: bring-up time limit reached, restarting\n");
-	show_state_filter(TASK_UNINTERRUPTIBLE);
-	emergency_restart();
-}
-static DEFINE_TIMER(sm8350_reboot_timer, sm8350_reboot_timeout);
+	static unsigned int elapsed;
+	struct arm_smccc_res res;
 
-static int __init sm8350_reboot_timer_init(void)
+	if (elapsed >= sm8350_reboot_after) {
+		pr_emerg("SM8350: bring-up time limit reached, restarting\n");
+		show_state_filter(TASK_UNINTERRUPTIBLE);
+		emergency_restart();
+	}
+	arm_smccc_1_1_smc(SM8350_WDT_PET, 0, &res);
+	elapsed += SM8350_PET_SECS;
+	mod_timer(t, jiffies + SM8350_PET_SECS * HZ);
+}
+static DEFINE_TIMER(sm8350_bringup_timer, sm8350_bringup_tick);
+
+static int __init sm8350_bringup_init(void)
 {
+	struct arm_smccc_res res;
+
 	if (sm8350_reboot_after)
-		mod_timer(&sm8350_reboot_timer, jiffies + sm8350_reboot_after * HZ);
+		mod_timer(&sm8350_bringup_timer, jiffies + HZ);
+	else
+		arm_smccc_1_1_smc(SM8350_WDT_CONTROL, 2, &res);
 	return 0;
 }
-early_initcall(sm8350_reboot_timer_init);
+early_initcall(sm8350_bringup_init);
+#else
+static inline void sm8350_ramlog_init(void) { }
+#endif

@@ -21,3 +21,11 @@ config ARM64_RELOC_TEST
 	tristate "Relocation testing module"
 
 source "drivers/hwtracing/coresight/Kconfig"
+
+config SM8350_BRINGUP
+	bool "SM8350 OPLUS early boot log and hang recovery"
+	depends on ARCH_QCOM
+	help
+	  Copy kernel messages into the firmware's ramoops region from the first
+	  instruction, and use the hypervisor watchdog to warm reset a hung boot.
+	  Only for bringing up SM8350 OPLUS boards. If unsure, say N.

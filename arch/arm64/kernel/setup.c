@@ -186,13 +186,13 @@ static void __init setup_machine_fdt(phys_addr_t dt_phys)
 	 * dt_virt is a fixmap address, hence __pa(dt_virt) can't be used.
 	 * Pass dt_phys directly.
 	 */
+	sm8350_ramlog_init();
 	ret = sm8350_select_fdt(martini_active_dtb, sizeof(martini_active_dtb),
 				dt_virt, size);
 	if (!ret) {
 		scan_fdt = martini_active_dtb;
 		scan_phys = __pa_symbol(martini_active_dtb);
 		pr_notice("SM8350_FDT: using embedded 6.18 tree\n");
-		sm8350_ramlog_init();
 	} else {
 		pr_warn("SM8350_FDT: keeping firmware tree (libfdt %d)\n", ret);
 	}

@@ -84,6 +84,57 @@
 	 */
 
 SYM_CODE_START(primary_entry)
+#ifdef CONFIG_SM8350_BRINGUP
+	/*
+	 * Arm the hypervisor watchdog (bark 55 s, bite 60 s) and leave a marker
+	 * in the RAM log, so that any later hang ends in a warm reset. SMCCC 1.1
+	 * preserves x4-x30.
+	 */
+	mov	x24, x0
+	mov	x25, x1
+	mov	x26, x2
+	mov	x27, x3
+	mov	w0, #0x0008			// VIRT_WDT_SET_TIME
+	movk	w0, #0x8600, lsl #16
+	mov	w1, #55000
+	mov	w2, #60000
+	smc	#0
+	mov	w0, #0x0005			// VIRT_WDT_CONTROL
+	movk	w0, #0x8600, lsl #16
+	mov	w1, #3				// enable
+	smc	#0
+	mov	w4, w0
+	mov	w0, #0x0007			// VIRT_WDT_PET
+	movk	w0, #0x8600, lsl #16
+	mov	w1, #0
+	smc	#0
+	mov	x5, #0xe9a80000
+	movz	w6, #0x4244			// persistent_ram signature
+	movk	w6, #0x4347, lsl #16
+	mov	w7, #16
+	stp	w6, wzr, [x5]
+	str	w7, [x5, #8]
+	movz	w6, #0x2e36			// "6.18"
+	movk	w6, #0x3831, lsl #16
+	str	w6, [x5, #12]
+	movz	w6, #0x6520			// " ent"
+	movk	w6, #0x746e, lsl #16
+	str	w6, [x5, #16]
+	add	w4, w4, #0x30			// watchdog status digit
+	and	w4, w4, #0x7f
+	movz	w6, #0x7972			// "ry"
+	movk	w6, #0x0020, lsl #16
+	orr	w6, w6, w4, lsl #24
+	str	w6, [x5, #20]
+	mov	w6, #0x0a0a
+	movk	w6, #0x0a0a, lsl #16
+	str	w6, [x5, #24]
+	dsb	sy
+	mov	x0, x24
+	mov	x1, x25
+	mov	x2, x26
+	mov	x3, x27
+#endif
 	bl	record_mmu_state
 	bl	preserve_boot_args
 

@@ -1,0 +1,2 @@
+# Early boot log and hang recovery, see feather/build.sh
+CONFIG_SM8350_BRINGUP=y
