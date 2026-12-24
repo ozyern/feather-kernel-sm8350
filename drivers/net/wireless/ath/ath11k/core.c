@@ -1897,6 +1897,21 @@ int ath11k_core_fetch_board_data_api_1(struct ath11k_base *ab,
 }
 
 #define BOARD_NAME_SIZE 200
+/* Stock images keep the board data and regdb without a directory prefix. */
+static int ath11k_core_fetch_stock_file(struct ath11k_base *ab,
+					struct ath11k_board_data *bd, const char *name)
+{
+	int ret;
+
+	ret = firmware_request_nowarn(&bd->fw, name, ab->dev);
+	if (ret)
+		return ret;
+
+	bd->data = bd->fw->data;
+	bd->len = bd->fw->size;
+	return 0;
+}
+
 int ath11k_core_fetch_bdf(struct ath11k_base *ab, struct ath11k_board_data *bd)
 {
 	char *boardname = NULL, *fallback_boardname = NULL, *chip_id_boardname = NULL;
@@ -1986,6 +2001,8 @@ int ath11k_core_fetch_bdf(struct ath11k_base *ab, struct ath11k_board_data *bd)
 			goto default_bdf;
 
 		ret = ath11k_core_fetch_board_data_api_1(ab, bd, stock_bdf);
+		if (ret)
+			ret = ath11k_core_fetch_stock_file(ab, bd, stock_bdf);
 		if (!ret) {
 			ath11k_info(ab, "using stock Martini BDF %s\n", stock_bdf);
 			goto exit;
@@ -2055,6 +2072,8 @@ int ath11k_core_fetch_regdb(struct ath11k_base *ab, struct ath11k_board_data *bd
 		goto exit;
 
 	ret = ath11k_core_fetch_board_data_api_1(ab, bd, ATH11K_REGDB_FILE_NAME);
+	if (ret && ab->hw_rev == ATH11K_HW_WCN6855_HW11)
+		ret = ath11k_core_fetch_stock_file(ab, bd, ATH11K_REGDB_FILE_NAME);
 	if (ret)
 		ath11k_dbg(ab, ATH11K_DBG_BOOT, "failed to fetch %s from %s\n",
 			   ATH11K_REGDB_FILE_NAME, ab->hw_params.fw.dir);
