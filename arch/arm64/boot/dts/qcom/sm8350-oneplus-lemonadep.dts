@@ -106,3 +106,18 @@
 	/delete-property/ ibb-supply;
 	status = "okay";
 };
+
+/* The charger and the gauge hang off the application processor here. */
+&{/soc@0/geniqup@9c0000/i2c@988000} {
+	clock-frequency = <100000>;
+	status = "okay";
+
+	gauge: gauge@55 {
+		compatible = "oplus,bq28z610";
+		reg = <0x55>;
+	};
+};
+
+&{/pmic-glink} {
+	oplus,gauge = <&gauge>;
+};

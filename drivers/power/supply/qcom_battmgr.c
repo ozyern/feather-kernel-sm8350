@@ -374,6 +374,9 @@ struct qcom_battmgr {
 	struct work_struct martini_vooc_status_work;
 	struct delayed_work martini_snapshot;
 	bool martini;
+	/* The board reads the pack with its own gauge, not through the ADSP. */
+	bool ext_gauge;
+	struct power_supply *gauge_psy;
 	unsigned int thermal_level;
 	struct class_compat *martini_chg_class;
 	struct kobject *martini_virtual_charger;
@@ -419,6 +422,9 @@ static int martini_battmgr_update_gauge(struct qcom_battmgr *battmgr)
 	};
 
 	lockdep_assert_held(&battmgr->lock);
+	/* This firmware never answers the request, do not wait for it. */
+	if (battmgr->ext_gauge)
+		return -ENODATA;
 	if (battmgr->martini_gauge_valid &&
 	    time_before(jiffies, battmgr->martini_gauge_updated + 5 * HZ))
 		return 0;
@@ -633,6 +639,85 @@ unlock:
 	return ret;
 }
 
+static int martini_battmgr_ext_gauge_property(struct qcom_battmgr *battmgr,
+					     enum power_supply_property psp,
+					     union power_supply_propval *val)
+{
+	union power_supply_propval cap;
+	int ret;
+
+	/* Everything else comes from the ADSP. */
+	switch (psp) {
+	case POWER_SUPPLY_PROP_STATUS:
+	case POWER_SUPPLY_PROP_PRESENT:
+	case POWER_SUPPLY_PROP_CAPACITY:
+	case POWER_SUPPLY_PROP_TEMP:
+	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
+	case POWER_SUPPLY_PROP_CURRENT_NOW:
+	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
+	case POWER_SUPPLY_PROP_CHARGE_FULL:
+	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
+	case POWER_SUPPLY_PROP_CYCLE_COUNT:
+	case POWER_SUPPLY_PROP_STATE_OF_HEALTH:
+		break;
+	default:
+		return -EOPNOTSUPP;
+	}
+
+	/* The gauge can probe after this driver. */
+	scoped_guard(mutex, &battmgr->lock) {
+		if (!battmgr->gauge_psy) {
+			struct power_supply *psy;
+
+			psy = power_supply_get_by_reference(dev_fwnode(battmgr->dev),
+							    "oplus,gauge");
+			if (IS_ERR_OR_NULL(psy))
+				return -EAGAIN;
+			battmgr->gauge_psy = psy;
+		}
+	}
+
+	switch (psp) {
+	case POWER_SUPPLY_PROP_STATUS:
+		scoped_guard(mutex, &battmgr->lock)
+			ret = qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET,
+							    USB_ONLINE, 0);
+		if (ret)
+			return ret;
+		if (!battmgr->usb.online) {
+			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+			return 0;
+		}
+		ret = power_supply_get_property(battmgr->gauge_psy, POWER_SUPPLY_PROP_CAPACITY,
+						&cap);
+		if (ret)
+			return ret;
+		val->intval = cap.intval == 100 ? POWER_SUPPLY_STATUS_FULL :
+						  POWER_SUPPLY_STATUS_CHARGING;
+		return 0;
+	case POWER_SUPPLY_PROP_PRESENT:
+		val->intval = 1;
+		return 0;
+	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
+		val->intval = MARTINI_DESIGN_CAPACITY_MAH * 1000;
+		return 0;
+	case POWER_SUPPLY_PROP_CURRENT_NOW:
+		ret = power_supply_get_property(battmgr->gauge_psy, psp, val);
+		/* ColorOS expects mA, positive while discharging. */
+		if (!ret)
+			val->intval = -val->intval / 1000;
+		return ret;
+	case POWER_SUPPLY_PROP_STATE_OF_HEALTH:
+		ret = power_supply_get_property(battmgr->gauge_psy, POWER_SUPPLY_PROP_CHARGE_FULL,
+						val);
+		if (!ret)
+			val->intval = min(val->intval / (MARTINI_DESIGN_CAPACITY_MAH * 10), 100);
+		return ret;
+	default:
+		return power_supply_get_property(battmgr->gauge_psy, psp, val);
+	}
+}
+
 static int qcom_battmgr_bat_sm8350_update(struct qcom_battmgr *battmgr,
 					  enum power_supply_property psp)
 {
@@ -745,6 +830,12 @@ static int qcom_battmgr_bat_get_property(struct power_supply *psy,
 
 	if (!battmgr->service_up)
 		return -EAGAIN;
+
+	if (battmgr->ext_gauge) {
+		ret = martini_battmgr_ext_gauge_property(battmgr, psp, val);
+		if (ret != -EOPNOTSUPP)
+			return ret;
+	}
 
 	if (battmgr->martini && psp == POWER_SUPPLY_PROP_STATUS)
 		return martini_battmgr_charging_status(battmgr, val);
@@ -2466,6 +2557,14 @@ static const struct of_device_id qcom_battmgr_of_variants[] = {
 
 static char *qcom_battmgr_battery[] = { "battery" };
 
+static void martini_battmgr_put_gauge(void *data)
+{
+	struct qcom_battmgr *battmgr = data;
+
+	if (battmgr->gauge_psy)
+		power_supply_put(battmgr->gauge_psy);
+}
+
 static int qcom_battmgr_probe(struct auxiliary_device *adev,
 			      const struct auxiliary_device_id *id)
 {
@@ -2545,6 +2644,13 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
 		/* ColorOS expects the original SM8350 charger class names. */
 		battmgr->martini = battmgr->variant == QCOM_BATTMGR_SM8350 &&
 				    of_machine_is_compatible("oplus,sm8350");
+		battmgr->ext_gauge = battmgr->martini &&
+				     fwnode_property_present(dev_fwnode(dev), "oplus,gauge");
+		if (battmgr->ext_gauge) {
+			ret = devm_add_action_or_reset(dev, martini_battmgr_put_gauge, battmgr);
+			if (ret)
+				return ret;
+		}
 		if (battmgr->martini) {
 			stock_descs = devm_kmalloc_array(dev, 3, sizeof(*stock_descs),
 							GFP_KERNEL);

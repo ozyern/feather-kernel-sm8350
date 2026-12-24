@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Read-only driver for the BQ28Z610 gauge of a two cell series OPLUS pack.
+ *
+ * The supply is registered with an unknown type on purpose. It is the data
+ * source of the main battery supply and not a second battery for userspace.
+ */
+#include <linux/i2c.h>
+#include <linux/jiffies.h>
+#include <linux/minmax.h>
+#include <linux/module.h>
+#include <linux/mutex.h>
+#include <linux/power_supply.h>
+
+#define BQ_REG_TEMP	0x06
+#define BQ_REG_VOLT	0x08
+#define BQ_REG_RM	0x10
+#define BQ_REG_FCC	0x12
+#define BQ_REG_AI	0x14
+#define BQ_REG_CC	0x2a
+#define BQ_REG_SOC	0x2c
+
+#define BQ_CACHE_MS	1000
+#define BQ_CELLS	2
+
+struct bq28z610 {
+	struct i2c_client *client;
+	struct mutex lock; /* serializes gauge reads and protects the cache */
+	unsigned long updated;
+	bool valid;
+	int temp, cell_mv, rm, fcc, ma, cycles, soc;
+};
+
+static int bq28z610_update(struct bq28z610 *bq)
+{
+	static const u8 regs[] = {
+		BQ_REG_TEMP, BQ_REG_VOLT, BQ_REG_RM, BQ_REG_FCC,
+		BQ_REG_AI, BQ_REG_CC, BQ_REG_SOC,
+	};
+	int val[ARRAY_SIZE(regs)], i;
+
+	lockdep_assert_held(&bq->lock);
+	if (bq->valid && time_before(jiffies, bq->updated + msecs_to_jiffies(BQ_CACHE_MS)))
+		return 0;
+
+	for (i = 0; i < ARRAY_SIZE(regs); i++) {
+		val[i] = i2c_smbus_read_word_data(bq->client, regs[i]);
+		if (val[i] < 0)
+			return val[i];
+	}
+
+	/* 0.1 K, pack mV and percent. Reject a gauge that is not ready. */
+	if (val[0] < 2231 || val[0] > 3731 || val[1] < 5000 || val[1] > 9500 || val[6] > 100)
+		return -ENODATA;
+
+	bq->temp = val[0] - 2731;
+	bq->cell_mv = val[1] / BQ_CELLS;
+	bq->rm = val[2];
+	bq->fcc = val[3];
+	bq->ma = (s16)val[4];
+	bq->cycles = val[5];
+	bq->soc = val[6];
+	bq->updated = jiffies;
+	bq->valid = true;
+	return 0;
+}
+
+static int bq28z610_get_property(struct power_supply *psy, enum power_supply_property psp,
+				 union power_supply_propval *val)
+{
+	struct bq28z610 *bq = power_supply_get_drvdata(psy);
+	int ret;
+
+	guard(mutex)(&bq->lock);
+	ret = bq28z610_update(bq);
+	if (ret)
+		return ret;
+
+	switch (psp) {
+	case POWER_SUPPLY_PROP_TEMP:
+		val->intval = bq->temp;
+		break;
+	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
+		val->intval = bq->cell_mv * 1000;
+		break;
+	case POWER_SUPPLY_PROP_CURRENT_NOW:
+		/* Positive while the battery is being charged. */
+		val->intval = bq->ma * 1000;
+		break;
+	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
+		val->intval = bq->rm * BQ_CELLS * 1000;
+		break;
+	case POWER_SUPPLY_PROP_CHARGE_FULL:
+		val->intval = bq->fcc * BQ_CELLS * 1000;
+		break;
+	case POWER_SUPPLY_PROP_CYCLE_COUNT:
+		val->intval = bq->cycles;
+		break;
+	case POWER_SUPPLY_PROP_CAPACITY:
+		val->intval = bq->soc;
+		break;
+	default:
+		return -EINVAL;
+	}
+	return 0;
+}
+
+static const enum power_supply_property bq28z610_props[] = {
+	POWER_SUPPLY_PROP_TEMP,
+	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+	POWER_SUPPLY_PROP_CURRENT_NOW,
+	POWER_SUPPLY_PROP_CHARGE_COUNTER,
+	POWER_SUPPLY_PROP_CHARGE_FULL,
+	POWER_SUPPLY_PROP_CYCLE_COUNT,
+	POWER_SUPPLY_PROP_CAPACITY,
+};
+
+static const struct power_supply_desc bq28z610_desc = {
+	.name = "bq28z610",
+	.type = POWER_SUPPLY_TYPE_UNKNOWN,
+	.properties = bq28z610_props,
+	.num_properties = ARRAY_SIZE(bq28z610_props),
+	.get_property = bq28z610_get_property,
+	.no_thermal = true,
+};
+
+static int bq28z610_probe(struct i2c_client *client)
+{
+	struct power_supply_config cfg = {};
+	struct device *dev = &client->dev;
+	struct power_supply *psy;
+	struct bq28z610 *bq;
+	int ret;
+
+	bq = devm_kzalloc(dev, sizeof(*bq), GFP_KERNEL);
+	if (!bq)
+		return -ENOMEM;
+	bq->client = client;
+	ret = devm_mutex_init(dev, &bq->lock);
+	if (ret)
+		return ret;
+
+	scoped_guard(mutex, &bq->lock)
+		ret = bq28z610_update(bq);
+	if (ret && ret != -ENODATA)
+		return dev_err_probe(dev, ret, "gauge does not answer\n");
+
+	cfg.drv_data = bq;
+	cfg.fwnode = dev_fwnode(dev);
+	psy = devm_power_supply_register(dev, &bq28z610_desc, &cfg);
+	if (IS_ERR(psy))
+		return dev_err_probe(dev, PTR_ERR(psy), "failed to register the supply\n");
+
+	dev_info(dev, "%d%%, %d mV per cell, %d mA, %d.%d C, %d of %d mAh, %d cycles\n",
+		 bq->soc, bq->cell_mv, bq->ma, bq->temp / 10, abs(bq->temp % 10),
+		 bq->rm, bq->fcc, bq->cycles);
+	return 0;
+}
+
+static const struct of_device_id bq28z610_of_match[] = {
+	{ .compatible = "oplus,bq28z610" },
+	{}
+};
+MODULE_DEVICE_TABLE(of, bq28z610_of_match);
+
+static struct i2c_driver bq28z610_driver = {
+	.driver = {
+		.name = "oplus-bq28z610",
+		.of_match_table = bq28z610_of_match,
+	},
+	.probe = bq28z610_probe,
+};
+module_i2c_driver(bq28z610_driver);
+
+MODULE_DESCRIPTION("OPLUS BQ28Z610 battery gauge driver");
+MODULE_LICENSE("GPL");
