@@ -201,7 +201,7 @@
 };
 
 #include "sm8350-oneplus-lemonadep-camera.dtsi"
-
+#include "sm8350-oneplus-lemonadep-sensors.dtsi"
 
 /* Analog headsets only come through the USB-C port. */
 &{/audio-codec} {

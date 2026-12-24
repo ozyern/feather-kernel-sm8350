@@ -216,6 +216,13 @@ config QCOM_SMP2P_SLEEPSTATE
 	  Tell the sensor DSP through a shared memory bit whether the
 	  application processor is awake, and let the DSP wake it.
 
+config OPLUS_SENSOR_DEVINFO
+	bool "OPLUS sensor board information"
+	depends on QCOM_SMEM && ARM_ARCH_TIMER && PROC_FS
+	help
+	  Hand the list of fitted sensors from the device tree to the sensor
+	  DSP. Its firmware finds no sensor on OPLUS boards without it.
+
 config QCOM_SMSM
 	tristate "Qualcomm Shared Memory State Machine"
 	depends on MAILBOX

@@ -25,3 +25,5 @@ CONFIG_MSM_VIDC_V4L2=y
 CONFIG_FW_DEVLINK_SYNC_STATE_TIMEOUT=y
 # The sensor DSP withholds events until it knows that Android is awake.
 CONFIG_QCOM_SMP2P_SLEEPSTATE=y
+# Without the list of fitted sensors the sensor DSP finds none.
+CONFIG_OPLUS_SENSOR_DEVINFO=y
