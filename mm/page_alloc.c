@@ -6502,7 +6502,11 @@ static int zone_batchsize(struct zone *zone)
 #endif
 }
 
-static int percpu_pagelist_high_fraction;
+/*
+ * Auto-tuning lets the per-CPU lists grow to 1/8 of a zone. On a phone that
+ * hides over 1 GB from MemFree and Android starts killing apps too early.
+ */
+static int percpu_pagelist_high_fraction = 128;
 static int zone_highsize(struct zone *zone, int batch, int cpu_online,
 			 int high_fraction)
 {
