@@ -83,15 +83,7 @@
 	 *  x21        primary_entry() .. start_kernel()        FDT pointer passed at boot in x0
 	 */
 
-/* MARTINI_EARLY_RAM_CHECKPOINT_V1 */
 SYM_CODE_START(primary_entry)
-	movz	x9, #0x7000
-	movk	x9, #0xe9cb, lsl #16
-	movz	x10, #0x4d53, lsl #0
-	movk	x10, #0x5254, lsl #16
-	str	x10, [x9]
-	str	xzr, [x9, #8]
-	dmb	sy
 	bl	record_mmu_state
 	bl	preserve_boot_args
 

@@ -1,2 +1,3 @@
 # SPDX-License-Identifier: GPL-2.0-only
 vmlinux.lds
+/sm8350-dtb-table.inc
