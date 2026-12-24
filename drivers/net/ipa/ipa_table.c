@@ -739,7 +739,7 @@ int ipa_table_init(struct ipa *ipa)
 
 	/* Two banks per IP family plus four DMA pointer slots. */
 #define MARTINI_FILTER_ALLOC_SIZE (4 * 8192 + 32)
-	if (of_machine_is_compatible("oneplus,martini")) {
+	if (of_machine_is_compatible("oplus,sm8350")) {
 		ipa->martini_filter_virt = dma_alloc_coherent(dev,
 				MARTINI_FILTER_ALLOC_SIZE, &ipa->martini_filter_addr, GFP_KERNEL);
 		if (!ipa->martini_filter_virt) {

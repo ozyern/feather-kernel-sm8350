@@ -4282,7 +4282,7 @@ static int tx_macro_probe(struct platform_device *pdev)
 	if (ret)
 		goto err;
 
-	tx->runtime_votes = tx->bolero2 && of_machine_is_compatible("oneplus,martini");
+	tx->runtime_votes = tx->bolero2 && of_machine_is_compatible("oplus,sm8350");
 	ret = lpass_macro_vote(tx->macro, tx->dcodec);
 	if (ret)
 		goto err;

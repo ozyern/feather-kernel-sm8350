@@ -1857,7 +1857,7 @@ static int qcom_pcie_setup_pme(struct platform_device *pdev, struct qcom_pcie *p
 	struct device *dev = &pdev->dev;
 	int irq, ret;
 
-	if (!pcie_ports_disabled || !of_machine_is_compatible("oneplus,martini") ||
+	if (!pcie_ports_disabled || !of_machine_is_compatible("oplus,sm8350") ||
 	    !of_device_is_compatible(dev->of_node, "qcom,pcie-sm8350") ||
 	    !of_property_present(dev->of_node, "wake-gpios") ||
 	    pci_domain_nr(pcie->pci->pp.bridge->bus) != 0)

@@ -365,7 +365,7 @@ static bool dwc3_qcom_use_ss_phy_wake(struct dwc3_qcom *qcom)
 {
 	enum usb_device_speed max_speed;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return true;
 
 	/* The USB2-only controller has no active SuperSpeed PHY. */
@@ -506,7 +506,7 @@ static int dwc3_qcom_resume(struct dwc3_qcom *qcom, bool wakeup)
 	 * This glue driver supplies the software VBUS override at probe.
 	 * The Martini peripheral needs it restored after QSCRATCH state loss.
 	 */
-	if (of_machine_is_compatible("oneplus,martini") &&
+	if (of_machine_is_compatible("oplus,sm8350") &&
 	    !qcom->edev && qcom->mode != USB_DR_MODE_HOST &&
 	    !dwc3_qcom_is_host(qcom)) {
 		u32 hs = readl(qcom->qscratch_base + QSCRATCH_HS_PHY_CTRL);
@@ -538,7 +538,7 @@ static irqreturn_t qcom_dwc3_resume_irq(int irq, void *data)
 	struct dwc3_qcom *qcom = data;
 	struct dwc3	*dwc = platform_get_drvdata(qcom->dwc3);
 
-	if (of_machine_is_compatible("oneplus,martini") && dwc3_qcom_is_host(qcom)) {
+	if (of_machine_is_compatible("oplus,sm8350") && dwc3_qcom_is_host(qcom)) {
 		dev_info_ratelimited(qcom->dev, "Martini USB: PHY wake IRQ %d\n", irq);
 		pm_wakeup_event(qcom->dev, 1000);
 	}
@@ -553,7 +553,7 @@ static irqreturn_t qcom_dwc3_resume_irq(int irq, void *data)
 	 */
 	if (dwc3_qcom_is_host(qcom))
 		pm_runtime_resume(&dwc->xhci->dev);
-	else if (of_machine_is_compatible("oneplus,martini") && dwc)
+	else if (of_machine_is_compatible("oplus,sm8350") && dwc)
 		pm_request_resume(dwc->dev);
 
 	return IRQ_HANDLED;
@@ -878,12 +878,12 @@ static int dwc3_qcom_probe(struct platform_device *pdev)
 		goto interconnect_exit;
 
 	wakeup_source = of_property_read_bool(dev->of_node, "wakeup-source") ||
-			of_machine_is_compatible("oneplus,martini");
+			of_machine_is_compatible("oplus,sm8350");
 	device_init_wakeup(&pdev->dev, wakeup_source);
 	device_init_wakeup(&qcom->dwc3->dev, wakeup_source);
 
 	qcom->is_suspended = false;
-	if (of_machine_is_compatible("oneplus,martini"))
+	if (of_machine_is_compatible("oplus,sm8350"))
 		dev_info(dev, "Martini USB: peripheral PHY wake enabled, SS wake=%u\n",
 			 dwc3_qcom_use_ss_phy_wake(qcom));
 	pm_runtime_set_active(dev);
@@ -936,7 +936,7 @@ static int __maybe_unused dwc3_qcom_pm_suspend(struct device *dev)
 	bool wakeup = device_may_wakeup(dev);
 	int ret;
 
-	if (of_machine_is_compatible("oneplus,martini") &&
+	if (of_machine_is_compatible("oplus,sm8350") &&
 	    !dwc3_qcom_is_host(qcom)) {
 		struct dwc3 *dwc = platform_get_drvdata(qcom->dwc3);
 

@@ -168,7 +168,7 @@ int android_class_create(void)
 	 * listener and aborts suspend. Keep both state changes on one queue
 	 * so the worker reports the current state after thaw.
 	 */
-	android_wq = of_machine_is_compatible("oneplus,martini") ?
+	android_wq = of_machine_is_compatible("oplus,sm8350") ?
 		     system_freezable_wq : system_percpu_wq;
 
 	return class_register(&android_usb_class);

@@ -737,7 +737,7 @@ int cvp_read_platform_resources_from_drv_data(
 	res->sw_power_collapsible = find_key_value(platform_data,
 			"qcom,sw-power-collapse");
 	/* A suspended EVASS must be paired with clock gating and resume. */
-	if (of_machine_is_compatible("oneplus,martini"))
+	if (of_machine_is_compatible("oplus,sm8350"))
 		res->sw_power_collapsible = false;
 
 	res->never_unload_fw =  find_key_value(platform_data,

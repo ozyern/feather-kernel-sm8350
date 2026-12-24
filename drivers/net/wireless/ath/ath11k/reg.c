@@ -285,7 +285,7 @@ int ath11k_regd_update(struct ath11k *ar)
 		goto err;
 	}
 
-	if (of_machine_is_compatible("oneplus,martini")) {
+	if (of_machine_is_compatible("oplus,sm8350")) {
 		unsigned int i;
 
 		ath11k_info(ab, "martini_reg_domain: country=%c%c rules=%u\n",
@@ -755,7 +755,7 @@ ath11k_reg_build_regd(struct ath11k_base *ab,
 		/* Old Martini firmware advertises 160 MHz for an 80 MHz subrange.
 		 * cfg80211 AUTO_BW combines adjacent rules after validating each one.
 		 */
-		if (of_machine_is_compatible("oneplus,martini") &&
+		if (of_machine_is_compatible("oplus,sm8350") &&
 		    reg_rule->end_freq > reg_rule->start_freq &&
 		    max_bw > reg_rule->end_freq - reg_rule->start_freq) {
 			ath11k_info(ab,

@@ -1464,7 +1464,7 @@ static void martini_sample_scanout(const struct drm_plane_state *state,
 	atomic_t *budget;
 	bool imported = obj && obj->import_attach;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return;
 	if (!imported)
 		budget = &boot_budget;
@@ -1782,7 +1782,7 @@ static int dpu_plane_add_alpha_property(struct dpu_plane *pdpu)
 	struct drm_plane *plane = &pdpu->base;
 	struct drm_property *prop;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return drm_plane_create_alpha_property(plane);
 
 	prop = drm_property_create_range(plane->dev, 0, "alpha", 0, U8_MAX);

@@ -549,7 +549,7 @@ int lpi_pinctrl_probe(struct platform_device *pdev)
 	if (ret)
 		return dev_err_probe(dev, ret, "Can't enable clocks\n");
 
-	pctrl->access_votes = of_machine_is_compatible("oneplus,martini") &&
+	pctrl->access_votes = of_machine_is_compatible("oplus,sm8350") &&
 		of_device_is_compatible(dev->of_node, "qcom,sm8350-lpass-lpi-pinctrl");
 
 	pctrl->desc.pctlops = &lpi_gpio_pinctrl_ops;

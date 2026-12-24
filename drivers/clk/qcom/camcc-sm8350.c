@@ -2751,7 +2751,7 @@ static int cam_cc_lahaina_probe(struct platform_device *pdev)
 	regmap_update_bits(regmap, 0xc120, BIT(0), 0);
 	udelay(20);
 
-	if (of_machine_is_compatible("oneplus,martini"))
+	if (of_machine_is_compatible("oplus,sm8350"))
 		cam_cc_lahaina_gdscs[2] = &martini_sbi_gdsc;
 
 	ret = qcom_cc_really_probe(&pdev->dev, &cam_cc_lahaina_desc, regmap);

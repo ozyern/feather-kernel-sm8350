@@ -620,7 +620,7 @@ void gsi_trans_commit_wait(struct gsi_trans *trans)
 
 	__gsi_trans_commit(trans, true);
 
-	if (of_machine_is_compatible("oneplus,martini")) {
+	if (of_machine_is_compatible("oplus,sm8350")) {
 		if (!wait_for_completion_timeout(&trans->completion,
 					 msecs_to_jiffies(5000))) {
 			dev_err(trans->gsi->dev,

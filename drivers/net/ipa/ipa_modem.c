@@ -232,7 +232,7 @@ static int martini_ipa_ioctl(struct net_device *netdev, struct ifreq *ifr,
 	struct martini_rmnet_ioctl request;
 	int ret = 0;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return -EOPNOTSUPP;
 	/* martini_ipa_rawip: this netdev is permanently ARPHRD_RAWIP. */
 	if (cmd == 0x89f2)

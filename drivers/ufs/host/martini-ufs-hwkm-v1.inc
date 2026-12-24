@@ -24,7 +24,7 @@ static int martini_ufs_hwkm_init(struct ufs_qcom_host *host)
 	unsigned int mask = 0, i;
 	int ret;
 
-	if (!of_machine_is_compatible("oneplus,martini") ||
+	if (!of_machine_is_compatible("oplus,sm8350") ||
 	    !of_device_is_compatible(dev->of_node, "qcom,sm8350-ufshc") ||
 	    !(ufshcd_readl(hba, REG_CONTROLLER_CAPABILITIES) & MASK_CRYPTO_SUPPORT) ||
 	    (hba->quirks & (UFSHCI_QUIRK_BROKEN_HCE | UFSHCD_QUIRK_BROKEN_CRYPTO_ENABLE)))

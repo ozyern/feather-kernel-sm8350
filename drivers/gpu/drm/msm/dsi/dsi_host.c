@@ -2040,7 +2040,7 @@ int msm_dsi_martini_transfer_lp_group(struct mipi_dsi_host *host,
 	int len = 0, ret;
 
 	if (!host || host->ops != &dsi_host_ops || !msgs || !count ||
-	    !of_machine_is_compatible("oneplus,martini"))
+	    !of_machine_is_compatible("oplus,sm8350"))
 		return -EOPNOTSUPP;
 
 	msm_host = to_msm_dsi_host(host);

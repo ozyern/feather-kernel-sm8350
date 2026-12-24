@@ -63,7 +63,7 @@ static int martini_rmtfs_uio_probe(struct platform_device *pdev)
 	u32 client;
 	int ret;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return -ENODEV;
 	if (!qcom_scm_is_available())
 		return -EPROBE_DEFER;

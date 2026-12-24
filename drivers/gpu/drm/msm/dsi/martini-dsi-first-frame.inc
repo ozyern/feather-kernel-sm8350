@@ -13,7 +13,7 @@ static struct drm_panel *martini_dsi_panel(struct drm_encoder *encoder)
 	struct device_node *node;
 	struct drm_panel *panel;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return NULL;
 
 	bridge = drm_bridge_chain_get_first_bridge(encoder);

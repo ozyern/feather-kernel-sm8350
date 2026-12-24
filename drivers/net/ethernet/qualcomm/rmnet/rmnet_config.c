@@ -38,7 +38,7 @@ static int martini_rmnet_aggregation(struct net_device *dev,
 	u32 bytes = request->bytes;
 	u32 count = request->count;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return -EOPNOTSUPP;
 	if (request->features || request->time_nsec < 1000000)
 		return -EOPNOTSUPP;
@@ -189,7 +189,7 @@ static int rmnet_newlink(struct net_device *dev,
 	 * leaves the raw transport administratively down. Mainline starts
 	 * both GSI data channels in ndo_open, so open it before the first mux.
 	 */
-	if (of_machine_is_compatible("oneplus,martini") &&
+	if (of_machine_is_compatible("oplus,sm8350") &&
 	    !strcmp(real_dev->name, "rmnet_ipa0")) {
 		err = dev_open(real_dev, extack);
 		netdev_info(real_dev, "martini_rmnet_transport_open: ret=%d flags=%#x\n",
@@ -237,7 +237,7 @@ static int rmnet_newlink(struct net_device *dev,
 	/* martini_rmnet_transport_format: keep framing consistent with IPA
 	 * even when stock netmgr supplies its downstream-only flags mask.
 	 */
-	if (of_machine_is_compatible("oneplus,martini") &&
+	if (of_machine_is_compatible("oplus,sm8350") &&
 	    !strcmp(real_dev->name, "rmnet_ipa0"))
 		data_format |= RMNET_FLAGS_INGRESS_MAP_CKSUMV5 |
 			       RMNET_FLAGS_EGRESS_MAP_CKSUMV5;

@@ -261,7 +261,7 @@ static void martini_ipa_config(struct qmi_handle *qmi, struct sockaddr_qrtr *sq,
     struct ipa_config_resp_msg_v01 rsp = { };
     int ret;
 
-    rsp.resp.result = of_machine_is_compatible("oneplus,martini") ?
+    rsp.resp.result = of_machine_is_compatible("oplus,sm8350") ?
                       QMI_RESULT_SUCCESS_V01 : QMI_RESULT_FAILURE_V01;
     rsp.resp.error = rsp.resp.result ? 94 : 0; /* QMI_ERR_NOT_SUPPORTED */
     ret = qmi_send_response(qmi, sq, txn, QMI_IPA_CONFIG_RESP_V01,
@@ -290,7 +290,7 @@ static void martini_ipa_filter_request(struct qmi_handle *qmi,
     unsigned int i;
     int ret;
 
-    if (!of_machine_is_compatible("oneplus,martini") ||
+    if (!of_machine_is_compatible("oplus,sm8350") ||
         req->filter_spec_ex_list_valid == req->filter_spec_ex2_list_valid ||
         count > QMI_IPA_MAX_FILTERS_V01 ||
         (req->xlat_filter_indices_list_valid && req->xlat_filter_indices_list_len > count) ||

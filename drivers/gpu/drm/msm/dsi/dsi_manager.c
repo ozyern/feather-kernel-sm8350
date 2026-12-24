@@ -403,7 +403,7 @@ static void dsi_mgr_bridge_mode_set(struct drm_bridge *bridge,
 	if (is_bonded_dsi && !IS_MASTER_DSI_LINK(id))
 		return;
 
-	if (id == DSI_0 && of_machine_is_compatible("oneplus,martini")) {
+	if (id == DSI_0 && of_machine_is_compatible("oplus,sm8350")) {
 		struct device_node *panel_node;
 		int ret;
 

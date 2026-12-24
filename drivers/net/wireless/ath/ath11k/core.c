@@ -1968,7 +1968,7 @@ int ath11k_core_fetch_bdf(struct ath11k_base *ab, struct ath11k_board_data *bd)
 
 	bd_api = 1;
 	if (ab->hw_rev == ATH11K_HW_WCN6855_HW11 &&
-	    of_machine_is_compatible("oneplus,martini")) {
+	    of_machine_is_compatible("oplus,sm8350")) {
 		u32 board_id = ab->qmi.target.board_id;
 		bool gf = ab->qmi.target.chip_id & BIT(4);
 		char stock_bdf[24];

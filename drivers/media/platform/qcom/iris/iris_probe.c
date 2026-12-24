@@ -175,7 +175,7 @@ static int iris_register_video_device(struct iris_core *core, enum domain_type t
 		goto err_vdev_release;
 	}
 
-	if (of_machine_is_compatible("oneplus,martini"))
+	if (of_machine_is_compatible("oplus,sm8350"))
 		nr = type == DECODER ? 32 : 33;
 
 	ret = video_register_device(vdev, VFL_TYPE_VIDEO, nr);

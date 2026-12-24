@@ -97,7 +97,7 @@ static void martini_fbdev_test_pattern(struct fb_info *fbi,
 	unsigned int x, y, mid_x = fb->width / 2, mid_y = fb->height / 2;
 	unsigned int pitch = fbi->fix.line_length;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return;
 	if (fb->format->format != DRM_FORMAT_XRGB8888 || fb->height == 0 ||
 	    fb->width > pitch / sizeof(u32) || pitch % sizeof(u32) ||

@@ -5,7 +5,7 @@
 
 bool martini_qseecom_scm_ready(void)
 {
-	return of_machine_is_compatible("oneplus,martini") &&
+	return of_machine_is_compatible("oplus,sm8350") &&
 	       qcom_scm_is_available() && __get_convention() == SMC_CONVENTION_ARM_64;
 }
 

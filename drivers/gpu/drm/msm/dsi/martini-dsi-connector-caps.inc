@@ -43,7 +43,7 @@ static int martini_dsi_add_connector_caps(struct msm_dsi *dsi,
 	char caps[256];
 	int len, ret;
 
-	if (!of_machine_is_compatible("oneplus,martini") ||
+	if (!of_machine_is_compatible("oplus,sm8350") ||
 	    dsi->id != DSI_0 || connector->connector_type != DRM_MODE_CONNECTOR_DSI)
 		return 0;
 

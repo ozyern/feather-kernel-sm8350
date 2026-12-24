@@ -4479,17 +4479,17 @@ static void dwc3_gadget_interrupt(struct dwc3 *dwc,
 	switch (event->type) {
 	case DWC3_DEVICE_EVENT_DISCONNECT:
 		dwc3_gadget_disconnect_interrupt(dwc);
-		if (of_machine_is_compatible("oneplus,martini"))
+		if (of_machine_is_compatible("oplus,sm8350"))
 			dev_info_ratelimited(dwc->dev, "Martini USB: bus disconnected\n");
 		break;
 	case DWC3_DEVICE_EVENT_RESET:
 		dwc3_gadget_reset_interrupt(dwc);
-		if (of_machine_is_compatible("oneplus,martini"))
+		if (of_machine_is_compatible("oplus,sm8350"))
 			dev_info_ratelimited(dwc->dev, "Martini USB: bus reset\n");
 		break;
 	case DWC3_DEVICE_EVENT_CONNECT_DONE:
 		dwc3_gadget_conndone_interrupt(dwc);
-		if (of_machine_is_compatible("oneplus,martini"))
+		if (of_machine_is_compatible("oplus,sm8350"))
 			dev_info_ratelimited(dwc->dev, "Martini USB: link connected\n");
 		break;
 	case DWC3_DEVICE_EVENT_WAKEUP:

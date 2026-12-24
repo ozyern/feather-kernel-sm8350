@@ -23,7 +23,7 @@ static int martini_dpu_add_plane_caps(struct drm_plane *plane,
 	int ret;
 	char *caps;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return 0;
 
 	if (!pipe || pipe->sblk->scaler_blk.len) {

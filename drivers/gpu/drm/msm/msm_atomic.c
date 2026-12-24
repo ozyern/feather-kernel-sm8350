@@ -222,7 +222,7 @@ int msm_atomic_check(struct drm_device *dev, struct drm_atomic_state *state)
 	 * clear mode_changed to skip full panel off/on (370ms blanking)
 	 * and issue only the hot DCS refresh switch command in commit_tail.
 	 */
-	if (of_machine_is_compatible("oneplus,martini")) {
+	if (of_machine_is_compatible("oplus,sm8350")) {
 		struct drm_crtc *crtc;
 		struct drm_crtc_state *old_cs, *new_cs;
 		int i;
@@ -281,7 +281,7 @@ void msm_atomic_commit_tail(struct drm_atomic_state *state)
 	/*
 	 * Push atomic updates down to hardware:
 	 */
-	if (of_machine_is_compatible("oneplus,martini")) {
+	if (of_machine_is_compatible("oplus,sm8350")) {
 		struct drm_crtc *crtc;
 		struct drm_crtc_state *old_cs, *new_cs;
 		int i;

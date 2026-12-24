@@ -696,7 +696,7 @@ static int martini_labibb_is_enabled(struct regulator_dev *rdev)
 {
 	struct labibb_regulator *vreg = rdev_get_drvdata(rdev);
 
-	if (of_machine_is_compatible("oneplus,martini"))
+	if (of_machine_is_compatible("oplus,sm8350"))
 		return vreg->martini_enabled;
 
 	return regulator_is_enabled_regmap(rdev);
@@ -1023,7 +1023,7 @@ static int qcom_labibb_regulator_probe(struct platform_device *pdev)
 		vreg->dev = dev;
 		vreg->base = reg_data->base;
 		vreg->type = reg_data->type;
-		if (of_machine_is_compatible("oneplus,martini")) {
+		if (of_machine_is_compatible("oplus,sm8350")) {
 			regmap_write(reg_regmap, vreg->base + REG_LABIBB_SEC_ACCESS,
 				     LABIBB_SEC_UNLOCK_CODE);
 			regmap_update_bits(reg_regmap, vreg->base + REG_LABIBB_LCD_AMOLED_SEL,
@@ -1043,7 +1043,7 @@ static int qcom_labibb_regulator_probe(struct platform_device *pdev)
 					     IBB_N2P_MUX_AMOLED);
 			}
 		}
-		if (of_machine_is_compatible("oneplus,martini")) {
+		if (of_machine_is_compatible("oplus,sm8350")) {
 			martini_labibb_dump_state(vreg, reg_data->name,
 						  "probe-before");
 			ret = martini_labibb_prepare_software_control(

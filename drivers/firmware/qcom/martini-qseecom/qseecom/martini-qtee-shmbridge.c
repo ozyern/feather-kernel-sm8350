@@ -34,7 +34,7 @@ int martini_qtee_shmbridge_init(struct device *dev)
 	struct qcom_tzmem_pool *pool;
 	int ret;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return -ENODEV;
 	if (!IS_ENABLED(CONFIG_QCOM_TZMEM_MODE_SHMBRIDGE))
 		return -EOPNOTSUPP;

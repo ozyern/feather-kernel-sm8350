@@ -410,7 +410,7 @@ static int ath11k_vif_wow_set_wakeups(struct ath11k_vif *arvif,
 	 */
 	if (arvif->vdev_type == WMI_VDEV_TYPE_STA && arvif->is_up &&
 	    !arvif->vif->p2p && wowlan->magic_pkt && !wowlan->n_patterns &&
-	    of_machine_is_compatible("oneplus,martini")) {
+	    of_machine_is_compatible("oplus,sm8350")) {
 		static const u8 mask[ETH_ALEN] = { [0 ... ETH_ALEN - 1] = 0xff };
 		u32 offset = 0;
 

@@ -2544,7 +2544,7 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
 
 		/* ColorOS expects the original SM8350 charger class names. */
 		battmgr->martini = battmgr->variant == QCOM_BATTMGR_SM8350 &&
-				    of_machine_is_compatible("oneplus,martini");
+				    of_machine_is_compatible("oplus,sm8350");
 		if (battmgr->martini) {
 			stock_descs = devm_kmalloc_array(dev, 3, sizeof(*stock_descs),
 							GFP_KERNEL);

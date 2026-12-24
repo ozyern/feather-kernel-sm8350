@@ -2734,7 +2734,7 @@ int dwc3_pm_suspend(struct dwc3 *dwc)
 	if (pm_suspend_target_state == PM_SUSPEND_TO_IDLE &&
 	    dwc->current_dr_role == DWC3_GCTL_PRTCAP_DEVICE &&
 	    device_may_wakeup(dev) && !pm_runtime_suspended(dev) &&
-	    of_machine_is_compatible("oneplus,martini") &&
+	    of_machine_is_compatible("oplus,sm8350") &&
 	    of_device_is_compatible(dev->parent->of_node, "qcom,sm8350-dwc3") &&
 	    dwc->gadget_driver && dwc->gadget && dwc->connected &&
 	    dwc->pullups_connected && dwc->gadget->speed == USB_SPEED_HIGH &&

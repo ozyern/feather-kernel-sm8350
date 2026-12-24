@@ -407,7 +407,7 @@ static void qmi_invoke_handler(struct qmi_handle *qmi, struct sockaddr_qrtr *sq,
 
 	if (!handler->fn) {
 		if (hdr->type == QMI_REQUEST &&
-		    of_machine_is_compatible("oneplus,martini"))
+		    of_machine_is_compatible("oplus,sm8350"))
 			pr_warn_ratelimited("martini_qmi_unhandled: node=%u port=%u msg=%#x txn=%u len=%u\n",
 					    sq->sq_node, sq->sq_port,
 					    le16_to_cpu(hdr->msg_id),

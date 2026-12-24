@@ -1115,7 +1115,7 @@ static int __init msm_drm_register(void)
 	if (!modeset)
 		return -EINVAL;
 
-	if (of_machine_is_compatible("oneplus,martini")) {
+	if (of_machine_is_compatible("oplus,sm8350")) {
 		msm_driver.name = "msm_drm";
 		msm_kms_driver.name = "msm_drm";
 	}

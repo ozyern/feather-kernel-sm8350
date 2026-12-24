@@ -3820,7 +3820,7 @@ static int gcc_sm8350_probe(struct platform_device *pdev)
 	struct regmap *regmap;
 	int ret;
 
-	if (of_machine_is_compatible("oneplus,martini"))
+	if (of_machine_is_compatible("oplus,sm8350"))
 		usb30_prim_gdsc.pd.flags |= GENPD_FLAG_ACTIVE_WAKEUP;
 
 	regmap = qcom_cc_map(pdev, &gcc_sm8350_desc);

@@ -2185,7 +2185,7 @@ static int va_macro_probe(struct platform_device *pdev)
 			goto err;
 	}
 
-	va->runtime_votes = va->bolero2 && of_machine_is_compatible("oneplus,martini");
+	va->runtime_votes = va->bolero2 && of_machine_is_compatible("oplus,sm8350");
 	ret = lpass_macro_vote(va->macro, va->dcodec);
 	if (ret)
 		goto err;

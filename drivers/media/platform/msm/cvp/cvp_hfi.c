@@ -1245,7 +1245,7 @@ static int iris_hfi_suspend(void *dev)
 		return -EINVAL;
 	} else if (!device->res->sw_power_collapsible) {
 		/* An idle, stopped EVASS already meets the suspend request. */
-		if (of_machine_is_compatible("oneplus,martini")) {
+		if (of_machine_is_compatible("oplus,sm8350")) {
 			mutex_lock(&device->lock);
 			rc = device->power_enabled ? -ENOTSUPP : 0;
 			mutex_unlock(&device->lock);

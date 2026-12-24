@@ -1071,7 +1071,7 @@ static int venus_hfi_suspend(void *dev)
 	 * __power_collapse() returns immediately for an unpowered core.
 	 */
 	if (!device->res->sw_power_collapsible &&
-	    !of_machine_is_compatible("oneplus,martini"))
+	    !of_machine_is_compatible("oplus,sm8350"))
 		return -ENOTSUPP;
 	d_vpr_h("Suspending Venus\n");
 	mutex_lock(&device->lock);

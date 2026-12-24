@@ -148,7 +148,7 @@ static int cvp_resident_ddr_vote(struct msm_cvp_core *core, bool active)
 	lockdep_assert_held(&core->lock);
 	if (core->state != CVP_CORE_INIT_DONE || !list_empty(&core->instances) ||
 	    !core->resources.never_unload_fw ||
-	    !of_machine_is_compatible("oneplus,martini"))
+	    !of_machine_is_compatible("oplus,sm8350"))
 		return 0;
 
 	for (i = 0; i < set->count; i++) {

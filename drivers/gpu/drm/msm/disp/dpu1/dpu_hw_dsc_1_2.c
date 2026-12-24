@@ -143,7 +143,7 @@ static void dpu_hw_dsc_config_1_2(struct dpu_hw_dsc *hw_dsc,
 
 	data |= bpp << 10;
 
-	if (of_machine_is_compatible("oneplus,martini"))
+	if (of_machine_is_compatible("oplus,sm8350"))
 		dsc->block_pred_enable = true;
 
 	if (dsc->block_pred_enable)
@@ -240,7 +240,7 @@ static void dpu_hw_dsc_config_1_2(struct dpu_hw_dsc *hw_dsc,
 
 	DPU_REG_WRITE(hw, sblk->ctl.base + DSC_CFG, data);
 
-	if (of_machine_is_compatible("oneplus,martini")) {
+	if (of_machine_is_compatible("oplus,sm8350")) {
 		static atomic_t martini_dsc_log_budget = ATOMIC_INIT(16);
 		const struct dpu_dsc_sub_blks *blocks = hw_dsc->caps->sblk;
 

@@ -1646,7 +1646,7 @@ static void dpu_encoder_off_work(struct work_struct *work)
 			struct dpu_encoder_virt, delayed_off_work.work);
 
 	mutex_lock(&dpu_enc->enc_lock);
-	if (of_machine_is_compatible("oneplus,martini"))
+	if (of_machine_is_compatible("oplus,sm8350"))
 		pr_alert("martini_idle: work entered enabled=%d busy=%#lx rc=%d\n",
 			 dpu_enc->enabled, dpu_enc->frame_busy_mask[0], dpu_enc->rc_state);
 
@@ -2106,7 +2106,7 @@ static void dpu_encoder_prep_dsc(struct dpu_encoder_virt *dpu_enc,
 	    dsc->bits_per_component == 8 && dsc->bits_per_pixel == (8 << 4) &&
 	    enc_master->intf_mode == INTF_MODE_CMD &&
 	    dpu_encoder_use_dsc_merge(enc_master->parent) &&
-	    of_machine_is_compatible("oneplus,martini")) {
+	    of_machine_is_compatible("oplus,sm8350")) {
 		static atomic_t trace_budget = ATOMIC_INIT(12);
 
 		/* The vendor hard DSC latency is 1717 pixels for this mode. */
@@ -2870,7 +2870,7 @@ struct drm_encoder *dpu_encoder_init(struct drm_device *dev,
 	INIT_DELAYED_WORK(&dpu_enc->delayed_off_work,
 			dpu_encoder_off_work);
 	dpu_enc->idle_timeout = IDLE_TIMEOUT;
-	if (of_machine_is_compatible("oneplus,martini")) {
+	if (of_machine_is_compatible("oplus,sm8350")) {
 		dpu_enc->idle_pc_supported = false;
 		pr_alert("martini_idle: command-mode idle power control disabled\n");
 	}

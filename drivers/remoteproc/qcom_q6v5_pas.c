@@ -742,7 +742,7 @@ static int qcom_pas_probe(struct platform_device *pdev)
 
 	rproc->auto_boot = desc->auto_boot;
 	/* Martini's init starts SLPI after sensor supplies and persist are ready. */
-	if (of_machine_is_compatible("oneplus,martini") &&
+	if (of_machine_is_compatible("oplus,sm8350") &&
 	    of_device_is_compatible(pdev->dev.of_node, "qcom,sm8350-slpi-pas"))
 		rproc->auto_boot = false;
 	rproc_coredump_set_elf_info(rproc, ELFCLASS32, EM_NONE);
@@ -812,7 +812,7 @@ static int qcom_pas_probe(struct platform_device *pdev)
 	if (ret)
 		goto remove_ssr_sysmon;
 
-	if (of_machine_is_compatible("oneplus,martini") &&
+	if (of_machine_is_compatible("oplus,sm8350") &&
 	    of_device_is_compatible(pdev->dev.of_node, "qcom,sm8350-mpss-pas")) {
 		pas->modem_start_deadline = jiffies + msecs_to_jiffies(35000);
 		schedule_delayed_work(&pas->modem_start_work, msecs_to_jiffies(8000));

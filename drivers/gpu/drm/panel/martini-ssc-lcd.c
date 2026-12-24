@@ -185,7 +185,7 @@ void martini_lcd_register(struct device *dev)
 {
 	int ret;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return;
 	ret = misc_register(&martini_lcd_device);
 	if (!ret) {

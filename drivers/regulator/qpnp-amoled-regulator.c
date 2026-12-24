@@ -137,7 +137,7 @@ static int qpnp_martini_bias_read(struct qpnp_amoled *chip, u16 address)
 
 static void qpnp_martini_bias_dump(struct qpnp_amoled *chip, const char *tag)
 {
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return;
 
 	pr_alert("martini_bias_state: %s lab_en=%d ibb_en=%d\n",
@@ -237,7 +237,7 @@ static int qpnp_martini_bias_control(struct qpnp_amoled *chip, bool enable)
 	int ret;
 	int i;
 
-	if (!of_machine_is_compatible("oneplus,martini"))
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return 0;
 
 	if (!enable) {

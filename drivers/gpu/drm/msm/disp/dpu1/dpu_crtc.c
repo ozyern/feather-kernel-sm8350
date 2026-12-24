@@ -1128,7 +1128,7 @@ void dpu_crtc_commit_kickoff(struct drm_crtc *crtc)
 
 		dpu_vbif_clear_errors(dpu_kms);
 
-		if (of_machine_is_compatible("oneplus,martini")) {
+		if (of_machine_is_compatible("oplus,sm8350")) {
 			/* Completion work may run as soon as CTL_START reaches hardware. */
 			reinit_completion(&dpu_crtc->frame_done_comp);
 			atomic_inc(&dpu_crtc->frame_pending);
@@ -1431,7 +1431,7 @@ static struct msm_display_topology dpu_crtc_get_topology(
 	else
 		topology.num_lm = 1;
 
-	if (crtc_state->ctm || of_machine_is_compatible("oneplus,martini"))
+	if (crtc_state->ctm || of_machine_is_compatible("oplus,sm8350"))
 		topology.num_dspp = topology.num_lm;
 
 	return topology;

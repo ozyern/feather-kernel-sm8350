@@ -1010,7 +1010,7 @@ static int ath11k_pci_setup_wake_irq(struct pci_dev *pdev)
 	int irq, ret;
 
 	if (pdev->device != WCN6855_DEVICE_ID ||
-	    !of_machine_is_compatible("oneplus,martini"))
+	    !of_machine_is_compatible("oplus,sm8350"))
 		return 0;
 
 	/* The 9RT wires WCN6855 WAKE# to the PCIe0 host's wake-gpios.
