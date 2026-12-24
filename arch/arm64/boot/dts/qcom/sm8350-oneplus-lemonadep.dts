@@ -41,3 +41,11 @@
 &{/soc@0/camera-subsys} {
 	status = "disabled";
 };
+
+/*
+ * The 5.4 kernel ends this region with seven 32 KiB vendor zones. Absorb them
+ * here so that both kernels place the dmesg and console zones identically.
+ */
+&{/reserved-memory/memory@e9700000} {
+	ftrace-size = <0x238000>;
+};
