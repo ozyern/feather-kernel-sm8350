@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * OnePlus 9 Pro (lemonadep, project 19815).
+ *
+ * Shares the PMIC, storage, USB, modem, NFC and memory layout of the 9RT
+ * tree. Differences come from the merged stock LE2123 11.H.29 device tree.
+ */
+#include "sm8350-oneplus-martini.dts"
+
+/ {
+	model = "OnePlus 9 Pro (lemonadep, 19815, Lahaina v2.1)";
+	compatible = "oneplus,lemonadep", "oplus,sm8350", "qcom,sm8350";
+	qcom,board-id = <0x10008 0>;
+	oplus,dtsi_no = <19815>;
+	/* Stock base lists 19825/19815/20854/133210; only 9 Pro has this. */
+	oplus,stock-component = "synaptics-s3908";
+	/delete-property/ oplus,pcb_range;
+
+	/* No power switch on GPIO 166 here. Off until the sensor is brought up. */
+	fingerprint {
+		/delete-property/ power-gpios;
+		status = "disabled";
+	};
+};
+
+/* The two amplifier reset lines are swapped relative to the 9RT. */
+&{/soc@0/geniqup@8c0000/i2c@894000/tfa98xx@34} {
+	reset-gpios = <0x39 15 0>;
+};
+
+&{/soc@0/geniqup@8c0000/i2c@894000/tfa98xx@35} {
+	reset-gpios = <0x39 42 0>;
+};
+
+/* Needs supply enables on GPIO 197 (1.8 V) and 31 (2.8 V), 1440x3216. */
+&{/soc@0/geniqup@9c0000/i2c@990000/touchscreen@4b} {
+	status = "disabled";
+};
+
+/* Sensor, EEPROM and OIS wiring is board specific. */
+&{/soc@0/camera-subsys} {
+	status = "disabled";
+};

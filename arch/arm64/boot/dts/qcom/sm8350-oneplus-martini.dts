@@ -5,7 +5,7 @@
 	#address-cells = <0x02>;
 	#size-cells = <0x02>;
 	model = "OnePlus 9RT (martini, 20820, Lahaina v2.1)";
-	compatible = "oneplus,martini", "qcom,sm8350";
+	compatible = "oneplus,martini", "oplus,sm8350", "qcom,sm8350";
 	qcom,msm-id = <0x19f 0x20001 0x1c8 0x20001 0x1f5 0x20001>;
 	qcom,board-id = <0x20108 0x00>;
 	oplus,dtsi_no = <0x5154>;
