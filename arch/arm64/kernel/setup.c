@@ -168,6 +168,7 @@ static void __init smp_build_mpidr_hash(void)
 }
 
 #include "martini-fdt-handoff.h"
+#include "sm8350-ramlog.h"
 
 static void __init setup_machine_fdt(phys_addr_t dt_phys)
 {
@@ -191,6 +192,7 @@ static void __init setup_machine_fdt(phys_addr_t dt_phys)
 		scan_fdt = martini_active_dtb;
 		scan_phys = __pa_symbol(martini_active_dtb);
 		pr_notice("SM8350_FDT: using embedded 6.18 tree\n");
+		sm8350_ramlog_init();
 	} else {
 		pr_warn("SM8350_FDT: keeping firmware tree (libfdt %d)\n", ret);
 	}
