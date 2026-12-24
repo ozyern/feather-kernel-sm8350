@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/* The stock MT2110 ODM image references these procfs links. */
+/* The stock SM8350 OPLUS ODM images reference these procfs links. */
 #include <linux/ctype.h>
 #include <linux/init.h>
 #include <linux/of.h>
@@ -49,12 +49,9 @@ static int __init martini_oplus_manifest_init(void)
 		"/vendor/odm/etc/vintf/telephony_manifest_dsds.xml",
 	};
 	struct proc_dir_entry *version, *network;
-	u32 project;
 	int mode;
 
-	if (!of_machine_is_compatible("oneplus,martini") ||
-	    of_property_read_u32(of_root, "oplus,dtsi_no", &project) ||
-	    project != 20820)
+	if (!of_machine_is_compatible("oplus,sm8350"))
 		return 0;
 
 	mode = martini_sim_mode();
