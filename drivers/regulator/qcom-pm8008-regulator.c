@@ -99,6 +99,19 @@ static int pm8008_regulator_get_voltage_sel(struct regulator_dev *rdev)
 	return regulator_map_voltage_linear_range(rdev, uV, INT_MAX);
 }
 
+/* The dropout depends on the variant and the load of the board. */
+static int pm8008_regulator_of_parse(struct device_node *np, const struct regulator_desc *desc,
+				     struct regulator_config *config)
+{
+	struct pm8008_regulator *preg = config->driver_data;
+	u32 dropout;
+
+	if (!of_property_read_u32(np, "qcom,min-dropout-voltage", &dropout))
+		preg->desc.min_dropout_uV = dropout;
+
+	return 0;
+}
+
 static const struct regulator_ops pm8008_regulator_ops = {
 	.list_voltage		= regulator_list_voltage_linear,
 	.set_voltage_sel	= pm8008_regulator_set_voltage_sel,
@@ -141,6 +154,7 @@ static int pm8008_regulator_probe(struct platform_device *pdev)
 		desc->of_match = data->name;
 		desc->regulators_node = of_match_ptr("regulators");
 		desc->ops = &pm8008_regulator_ops;
+		desc->of_parse_cb = pm8008_regulator_of_parse;
 		desc->type = REGULATOR_VOLTAGE;
 		desc->owner = THIS_MODULE;
 
