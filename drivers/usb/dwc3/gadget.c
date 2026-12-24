@@ -3054,6 +3054,7 @@ static int dwc3_gadget_stop(struct usb_gadget *g)
 	spin_lock_irqsave(&dwc->lock, flags);
 	dwc->gadget_driver	= NULL;
 	dwc->max_cfg_eps = 0;
+	__pm_relax(dwc->gadget_ws);
 	spin_unlock_irqrestore(&dwc->lock, flags);
 
 	free_irq(dwc->irq_gadget, dwc->ev_buf);
@@ -4473,9 +4474,30 @@ static void dwc3_gadget_suspend_interrupt(struct dwc3 *dwc,
 	dwc->link_state = next;
 }
 
+/*
+ * System sleep takes the link down on OPLUS SM8350 boards. Stay awake for as
+ * long as a host is using it; an idle or unplugged bus ends in suspend.
+ */
+static void dwc3_gadget_update_wakelock(struct dwc3 *dwc, unsigned int event)
+{
+	switch (event) {
+	case DWC3_DEVICE_EVENT_RESET:
+	case DWC3_DEVICE_EVENT_CONNECT_DONE:
+	case DWC3_DEVICE_EVENT_WAKEUP:
+		__pm_stay_awake(dwc->gadget_ws);
+		break;
+	case DWC3_DEVICE_EVENT_DISCONNECT:
+	case DWC3_DEVICE_EVENT_SUSPEND:
+		__pm_relax(dwc->gadget_ws);
+		break;
+	}
+}
+
 static void dwc3_gadget_interrupt(struct dwc3 *dwc,
 		const struct dwc3_event_devt *event)
 {
+	dwc3_gadget_update_wakelock(dwc, event->type);
+
 	switch (event->type) {
 	case DWC3_DEVICE_EVENT_DISCONNECT:
 		dwc3_gadget_disconnect_interrupt(dwc);
@@ -4802,6 +4824,9 @@ int dwc3_gadget_init(struct dwc3 *dwc)
 	if (dwc->sys_wakeup)
 		device_wakeup_disable(dwc->sysdev);
 
+	if (of_machine_is_compatible("oplus,sm8350"))
+		dwc->gadget_ws = wakeup_source_register(NULL, "usb_gadget");
+
 	return 0;
 
 err5:
@@ -4833,6 +4858,8 @@ void dwc3_gadget_exit(struct dwc3 *dwc)
 
 	dwc3_enable_susphy(dwc, true);
 	usb_del_gadget(dwc->gadget);
+	wakeup_source_unregister(dwc->gadget_ws);
+	dwc->gadget_ws = NULL;
 	dwc3_gadget_free_endpoints(dwc);
 	usb_put_gadget(dwc->gadget);
 	dma_free_coherent(dwc->sysdev, DWC3_BOUNCE_SIZE, dwc->bounce,

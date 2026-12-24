@@ -1368,6 +1368,8 @@ struct dwc3 {
 
 	const char		*hsphy_interface;
 
+	struct wakeup_source	*gadget_ws;
+
 	unsigned		connected:1;
 	unsigned		softconnect:1;
 	unsigned		delayed_status:1;
