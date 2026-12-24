@@ -78,6 +78,7 @@ static void sm8350_bringup_tick(struct timer_list *t)
 	struct arm_smccc_res res;
 
 	if (elapsed >= sm8350_reboot_after) {
+		sm8350_ramlog_len = 0;
 		pr_emerg("SM8350: bring-up time limit reached, restarting\n");
 		show_state();
 		emergency_restart();
@@ -87,6 +88,21 @@ static void sm8350_bringup_tick(struct timer_list *t)
 	mod_timer(t, jiffies + SM8350_PET_SECS * HZ);
 }
 static DEFINE_TIMER(sm8350_bringup_timer, sm8350_bringup_tick);
+
+/* A restart that hangs ends 20 seconds later, with all tasks in the log. */
+static int sm8350_bringup_reboot(struct notifier_block *nb, unsigned long action, void *data)
+{
+	sm8350_ramlog_len = 0;
+	pr_emerg("SM8350: restart requested\n");
+	if (sm8350_reboot_after)
+		sm8350_reboot_after = SM8350_PET_SECS;
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block sm8350_bringup_reboot_nb = {
+	.notifier_call = sm8350_bringup_reboot,
+	.priority = INT_MAX,
+};
 
 static int __init sm8350_bringup_init(void)
 {
@@ -102,6 +118,7 @@ static int __init sm8350_bringup_init(void)
 		early_iounmap(early, SM8350_RAMLOG_EARLY);
 	}
 
+	register_reboot_notifier(&sm8350_bringup_reboot_nb);
 	if (sm8350_reboot_after)
 		mod_timer(&sm8350_bringup_timer, jiffies + HZ);
 	else
