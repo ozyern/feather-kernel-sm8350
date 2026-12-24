@@ -854,8 +854,78 @@ static ssize_t hw_platform_show(struct device *dev,
 }
 static DEVICE_ATTR_RO(hw_platform);
 
+/* The names and formats of the stock kernel, read by the sensor registry. */
+#define SOCINFO_ATTR(_name, _field, _minor, _fmt)				\
+static ssize_t _name##_show(struct device *dev,					\
+			    struct device_attribute *attr, char *buf)		\
+{										\
+	const struct socinfo *info;						\
+	size_t size;								\
+										\
+	info = qcom_smem_get(QCOM_SMEM_HOST_ANY, SMEM_HW_SW_BUILD_ID, &size);	\
+	if (IS_ERR(info))							\
+		return PTR_ERR(info);						\
+	if (size < offsetofend(struct socinfo, _field) ||			\
+	    le32_to_cpu(info->ver) < SOCINFO_VERSION(0, _minor))		\
+		return sysfs_emit(buf, _fmt "\n", 0);				\
+	return sysfs_emit(buf, _fmt "\n", le32_to_cpu(info->_field));		\
+}										\
+static DEVICE_ATTR_RO(_name)
+
+SOCINFO_ATTR(raw_id, raw_id, 2, "%u");
+SOCINFO_ATTR(raw_version, raw_ver, 2, "%u");
+SOCINFO_ATTR(platform_version, plat_ver, 4, "%u");
+SOCINFO_ATTR(accessory_chip, accessory_chip, 5, "%u");
+SOCINFO_ATTR(platform_subtype_id, hw_plat_subtype, 6, "%u");
+SOCINFO_ATTR(pmic_model, pmic_model, 7, "%u");
+SOCINFO_ATTR(pmic_die_revision, pmic_die_rev, 7, "%u");
+SOCINFO_ATTR(foundry_id, foundry_id, 9, "%u");
+SOCINFO_ATTR(chip_family, chip_family, 12, "0x%x");
+SOCINFO_ATTR(raw_device_family, raw_device_family, 12, "0x%x");
+SOCINFO_ATTR(raw_device_number, raw_device_num, 12, "0x%x");
+SOCINFO_ATTR(nproduct_id, nproduct_id, 13, "0x%x");
+SOCINFO_ATTR(num_clusters, num_clusters, 14, "0x%x");
+SOCINFO_ATTR(nmodem_supported, nmodem_supported, 15, "0x%x");
+
+static ssize_t platform_subtype_show(struct device *dev,
+				     struct device_attribute *attr, char *buf)
+{
+	static const char * const subtype[] = {
+		"Unknown", "charm", "strange", "strange_2a", "Invalid",
+	};
+	const struct socinfo *info;
+	size_t size;
+	u32 id;
+
+	info = qcom_smem_get(QCOM_SMEM_HOST_ANY, SMEM_HW_SW_BUILD_ID, &size);
+	if (IS_ERR(info))
+		return PTR_ERR(info);
+	if (size < offsetofend(struct socinfo, hw_plat_subtype) ||
+	    le32_to_cpu(info->ver) < SOCINFO_VERSION(0, 6))
+		return -ENODATA;
+
+	id = min_t(u32, le32_to_cpu(info->hw_plat_subtype), ARRAY_SIZE(subtype) - 1);
+	return sysfs_emit(buf, "%s\n", subtype[id]);
+}
+static DEVICE_ATTR_RO(platform_subtype);
+
 static struct attribute *martini_socinfo_attrs[] = {
 	&dev_attr_hw_platform.attr,
+	&dev_attr_raw_id.attr,
+	&dev_attr_raw_version.attr,
+	&dev_attr_platform_version.attr,
+	&dev_attr_accessory_chip.attr,
+	&dev_attr_platform_subtype_id.attr,
+	&dev_attr_platform_subtype.attr,
+	&dev_attr_pmic_model.attr,
+	&dev_attr_pmic_die_revision.attr,
+	&dev_attr_foundry_id.attr,
+	&dev_attr_chip_family.attr,
+	&dev_attr_raw_device_family.attr,
+	&dev_attr_raw_device_number.attr,
+	&dev_attr_nproduct_id.attr,
+	&dev_attr_num_clusters.attr,
+	&dev_attr_nmodem_supported.attr,
 	NULL,
 };
 
