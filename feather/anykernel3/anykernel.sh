@@ -38,5 +38,8 @@ PATCH_VBMETA_FLAG=auto;
 
 # boot install
 dump_boot;
+# The device trees are inside the Image. magiskboot takes those of an installed
+# 6.18 kernel for appended ones and would add them to the new kernel.
+rm -f $SPLITIMG/kernel_dtb;
 write_boot;
 ## end boot install
