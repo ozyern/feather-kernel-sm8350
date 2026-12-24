@@ -150,6 +150,7 @@ extern int tof_wait_for_cpu_ready_timeout(struct i2c_client *client, unsigned lo
 extern void tof_dump_i2c_regs(struct tof_sensor_chip * chip, char offset, char end);
 extern int wait_for_tof_ready(void);
 extern int tof_stop(void);
+extern bool tof_present(void);
 extern int tof_oem_start(void);
 
 int  cam_tof8801_driver_init(void);

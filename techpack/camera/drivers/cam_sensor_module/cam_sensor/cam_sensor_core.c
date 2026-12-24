@@ -833,7 +833,7 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 		}
 		
 #ifdef OPLUS_FEATURE_CAMERA_COMMON
-		if(s_ctrl->is_support_laser){
+		if (s_ctrl->is_support_laser && tof_present()) {
 		        tof_stop();
 		        ret = wait_for_tof_ready();
 		        CAM_INFO(CAM_SENSOR,"Start to tof ready ,ret = %d",ret);

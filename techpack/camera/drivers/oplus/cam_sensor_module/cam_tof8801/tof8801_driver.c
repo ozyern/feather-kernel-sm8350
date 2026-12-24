@@ -2782,6 +2782,12 @@ int tof_oem_start()
 }
 
 
+/* The laser focus sensor is optional, it may be missing or not probed. */
+bool tof_present(void)
+{
+	return g_tof_sensor_chip && tof_pdata.client;
+}
+
 int  tof_stop()
 {
 	struct tof_sensor_chip *chip = g_tof_sensor_chip;
