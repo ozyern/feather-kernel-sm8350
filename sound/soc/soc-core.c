@@ -3747,7 +3747,7 @@ int snd_soc_of_get_dai_link_codecs(struct device *dev,
 
 			if (!of_parse_phandle_with_args(of_node, "sound-dai",
 						       "#sound-dai-cells", index, &spec)) {
-				trace_printk("martini_codec_dai index=%d node=%s ret=%d\n",
+				pr_debug("martini_codec_dai index=%d node=%s ret=%d\n",
 					     index, of_node_full_name(spec.np), ret);
 				of_node_put(spec.np);
 			}

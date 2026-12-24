@@ -4470,28 +4470,6 @@ err:
 }
 EXPORT_SYMBOL_NS(vfs_mkdir, "ANDROID_GKI_VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
 
-void martini_probe_note(unsigned int row, const char *stage, const char *name, int ret);
-
-static void martini_mount_note(unsigned int row, const char *parent, int mkdir_error)
-{
-	struct path path;
-	char state[40];
-	int ret;
-
-	ret = kern_path(parent, LOOKUP_FOLLOW, &path);
-	if (ret) {
-		martini_probe_note(row, parent, "lookup", ret);
-		return;
-	}
-	scnprintf(state, sizeof(state), "%s/%s %s mnt:%s sb:%s",
-		  path.mnt->mnt_sb->s_type->name, path.dentry == path.mnt->mnt_root ? "root" : "stub",
-		  path.mnt->mnt_sb->s_id,
-		  path.mnt->mnt_flags & MNT_READONLY ? "ro" : "rw",
-		  sb_rdonly(path.mnt->mnt_sb) ? "ro" : "rw");
-	path_put(&path);
-	martini_probe_note(row, parent, state, mkdir_error);
-}
-
 int do_mkdirat(int dfd, struct filename *name, umode_t mode)
 {
 	struct dentry *dentry;
@@ -4519,12 +4497,6 @@ retry:
 		goto retry;
 	}
 out_putname:
-	if (task_pid_nr(current) == 1 && !IS_ERR(name)) {
-		if (!strcmp(name->name, "/metadata/vold"))
-			martini_mount_note(14, "/metadata", error);
-		else if (!strcmp(name->name, "/data/misc"))
-			martini_mount_note(15, "/data", error);
-	}
 	putname(name);
 	return error;
 }

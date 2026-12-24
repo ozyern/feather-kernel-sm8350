@@ -40,7 +40,7 @@ static ssize_t martini_oplus_power_status_store(struct kobject *kobj,
 	mutex_lock(&martini_oplus_power_status_lock);
 	martini_oplus_request_power_status = status;
 	mutex_unlock(&martini_oplus_power_status_lock);
-	trace_printk("martini_oplus_power_status request=%d\n", status);
+	pr_debug("martini_oplus_power_status request=%d\n", status);
 
 	return count;
 }
@@ -77,7 +77,7 @@ static int martini_oplus_power_status_init(void)
 	}
 
 	martini_oplus_display_kobj = kobj;
-	trace_printk("martini_oplus_power_status_init ready=1 uid=1000 gid=1003\n");
+	pr_debug("martini_oplus_power_status_init ready=1 uid=1000 gid=1003\n");
 	return 0;
 }
 
@@ -114,7 +114,7 @@ static void martini_oplus_power_status_set(int status)
 	mutex_lock(&martini_oplus_power_status_lock);
 	if (martini_oplus_kernel_power_status != status) {
 		martini_oplus_kernel_power_status = status;
-		trace_printk("martini_oplus_power_status kernel=%d request=%d\n",
+		pr_debug("martini_oplus_power_status kernel=%d request=%d\n",
 			     status, martini_oplus_request_power_status);
 	}
 	mutex_unlock(&martini_oplus_power_status_lock);

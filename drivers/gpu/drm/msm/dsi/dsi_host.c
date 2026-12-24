@@ -696,7 +696,7 @@ static void dsi_calc_pclk(struct msm_dsi_host *msm_host, bool is_bonded_dsi)
 
 		msm_host->pixel_clk_rate = mult_frac(msm_host->cmd_bit_clk_rate,
 						     msm_host->lanes, bpp);
-		trace_printk("martini_dsi_clocks bit=%lu byte=%lu pixel=%lu\n",
+		pr_debug("martini_dsi_clocks bit=%lu byte=%lu pixel=%lu\n",
 			     msm_host->cmd_bit_clk_rate, msm_host->byte_clk_rate,
 			     msm_host->pixel_clk_rate);
 	}
@@ -927,7 +927,7 @@ static void dsi_ctrl_enable(struct msm_dsi_host *msm_host,
 		data |= DSI_EOT_PACKET_CTRL_TX_EOT_APPEND;
 	dsi_write(msm_host, REG_DSI_EOT_PACKET_CTRL, data);
 	if (msm_host->cmd_bit_clk_rate)
-		trace_printk("martini_dsi_eot control=%#x\n",
+		pr_debug("martini_dsi_eot control=%#x\n",
 			     dsi_read(msm_host, REG_DSI_EOT_PACKET_CTRL));
 
 	/* allow only ack-err-status to generate interrupt */
@@ -1931,7 +1931,7 @@ static irqreturn_t dsi_host_irq(int irq, void *ptr)
 		u32 frame = ++msm_host->martini_dsi_frame_count;
 
 		if (frame <= 4 || is_power_of_2(frame))
-			trace_printk("martini_dsi_frame frame=%u signature=%#x isr=%#x timeout=%#x\n",
+			pr_debug("martini_dsi_frame frame=%u signature=%#x isr=%#x timeout=%#x\n",
 				     frame, dsi_read(msm_host, REG_DSI_MISR_CMD_MDP0_32BIT),
 				     isr, dsi_read(msm_host, REG_DSI_TIMEOUT_STATUS));
 	}

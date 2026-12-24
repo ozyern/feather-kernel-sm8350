@@ -1448,55 +1448,6 @@ static void dpu_plane_sspp_update_pipe(struct drm_plane *plane,
 		_dpu_plane_set_qos_remap(plane, pipe);
 }
 
-/* Compare boot fbdev with imported buffers submitted by the composer. */
-static void martini_sample_scanout(const struct drm_plane_state *state,
-				   const struct dpu_plane_state *pstate,
-				   const struct msm_format *fmt)
-{
-	static atomic_t boot_budget = ATOMIC_INIT(6);
-	static atomic_t linear_budget = ATOMIC_INIT(16);
-	static atomic_t ubwc_budget = ATOMIC_INIT(24);
-	static atomic_t runtime_budget = ATOMIC_INIT(24);
-	const struct dpu_hw_fmt_layout *layout = &pstate->layout;
-	const struct dpu_sw_pipe_cfg *cfg = &pstate->pipe_cfg;
-	struct drm_framebuffer *fb = state->fb;
-	struct drm_gem_object *obj = msm_framebuffer_bo(fb, 0);
-	atomic_t *budget;
-	bool imported = obj && obj->import_attach;
-
-	if (!of_machine_is_compatible("oplus,sm8350"))
-		return;
-	if (!imported)
-		budget = &boot_budget;
-	else if (ktime_get_boottime_seconds() >= 45)
-		budget = &runtime_budget;
-	else if (MSM_FORMAT_IS_UBWC(fmt))
-		budget = &ubwc_budget;
-	else
-		budget = &linear_budget;
-
-	if (atomic_dec_if_positive(budget) < 0)
-		return;
-
-	pr_info("martini_scanout: plane=%u pipe=%u right=%u crtc=%u active=%d fb=%u %ux%u fmt=%p4cc modifier=%#llx imported=%d ubwc=%d gem=%zu pitch=%u/%u/%u/%u offset=%u/%u/%u/%u\n",
-		state->plane->base.id, pstate->pipe.sspp->idx,
-		pstate->r_pipe.sspp ? pstate->r_pipe.sspp->idx : 0,
-		state->crtc->base.id, state->crtc->state->active,
-		fb->base.id, fb->width, fb->height, &fb->format->format, fb->modifier,
-		imported, MSM_FORMAT_IS_UBWC(fmt), obj ? obj->size : 0,
-		fb->pitches[0], fb->pitches[1], fb->pitches[2], fb->pitches[3],
-		fb->offsets[0], fb->offsets[1], fb->offsets[2], fb->offsets[3]);
-	pr_info("martini_layout: fb=%u src=" DRM_RECT_FMT " dst=" DRM_RECT_FMT
-		" z=%u normalized_z=%u stage=%u blend=%u alpha=%u multirect=%u/%u size=%u/%u/%u/%u stride=%u/%u/%u/%u iova=%#x/%#x/%#x/%#x\n",
-		fb->base.id, DRM_RECT_ARG(&cfg->src_rect), DRM_RECT_ARG(&cfg->dst_rect),
-		state->zpos, state->normalized_zpos, pstate->stage, state->pixel_blend_mode,
-		state->alpha, pstate->pipe.multirect_mode, pstate->pipe.multirect_index,
-		layout->plane_size[0], layout->plane_size[1], layout->plane_size[2],
-		layout->plane_size[3], layout->plane_pitch[0], layout->plane_pitch[1],
-		layout->plane_pitch[2], layout->plane_pitch[3], layout->plane_addr[0],
-		layout->plane_addr[1], layout->plane_addr[2], layout->plane_addr[3]);
-}
-
 static void dpu_plane_sspp_atomic_update(struct drm_plane *plane,
 					 struct drm_plane_state *new_state)
 {
@@ -1520,7 +1471,6 @@ static void dpu_plane_sspp_atomic_update(struct drm_plane *plane,
 	pdpu->is_rt_pipe = is_rt_pipe;
 
 	dpu_format_populate_addrs(new_state->fb, &pstate->layout);
-	martini_sample_scanout(state, pstate, fmt);
 
 	DPU_DEBUG_PLANE(pdpu, "FB[%u] " DRM_RECT_FP_FMT "->crtc%u " DRM_RECT_FMT
 			", %p4cc ubwc %d\n", fb->base.id, DRM_RECT_FP_ARG(&state->src),

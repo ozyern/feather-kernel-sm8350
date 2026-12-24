@@ -33,7 +33,6 @@
 #include "base.h"
 #include "power/power.h"
 
-void martini_probe_note(unsigned int row, const char *stage, const char *name, int ret);
 
 /*
  * Deferred Probe infrastructure.
@@ -124,9 +123,7 @@ static void deferred_probe_work_func(struct work_struct *work)
 		device_pm_move_to_tail(dev);
 
 		dev_dbg(dev, "Retrying from deferred list\n");
-		martini_probe_note(4, "RETRY", dev_name(dev), 0);
 		bus_probe_device_deferred(dev);
-		martini_probe_note(4, "DONE", dev_name(dev), 0);
 		mutex_lock(&deferred_probe_mutex);
 
 		put_device(dev);
@@ -238,11 +235,6 @@ void device_set_deferred_probe_reason(const struct device *dev, struct va_format
 	mutex_lock(&deferred_probe_mutex);
 
 	reason = kasprintf(GFP_KERNEL, "%s: %pV", drv, vaf);
-	if (reason && (!strcmp(dev_name(dev), "sound") ||
-	    strstr(dev_name(dev), ".codec") ||
-	    strstr(dev_name(dev), ".soundwire") ||
-	    !strcmp(dev_name(dev), "audio-codec")))
-		trace_printk("martini_probe_defer device=%s reason=%s", dev_name(dev), reason);
 
 	__device_set_deferred_probe_reason(dev, reason);
 
@@ -360,9 +352,7 @@ static int deferred_probe_initcall(void)
 	driver_deferred_probe_enable = true;
 	driver_deferred_probe_trigger();
 	/* Sort as many dependencies as possible before exiting initcalls */
-	martini_probe_note(3, "WAIT", "deferred pass 1", 0);
 	flush_work(&deferred_probe_work);
-	martini_probe_note(3, "DONE", "deferred pass 1", 0);
 	initcalls_done = true;
 
 	if (!IS_ENABLED(CONFIG_MODULES))
@@ -373,9 +363,7 @@ static int deferred_probe_initcall(void)
 	 * that is optional
 	 */
 	driver_deferred_probe_trigger();
-	martini_probe_note(3, "WAIT", "deferred pass 2", 0);
 	flush_work(&deferred_probe_work);
-	martini_probe_note(3, "DONE", "deferred pass 2", 0);
 
 	if (driver_deferred_probe_timeout > 0) {
 		schedule_delayed_work(&deferred_probe_timeout_work,

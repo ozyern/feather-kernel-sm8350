@@ -1010,10 +1010,6 @@ static inline void seccomp_log(unsigned long syscall, long signr, u32 action,
 {
 	bool log = false;
 
-	if (signr == SIGSYS || action == SECCOMP_RET_TRAP)
-		pr_warn_ratelimited("martini_seccomp: pid=%d comm=%s syscall=%lu action=%#x\n",
-				    task_pid_nr(current), current->comm, syscall, action);
-
 	switch (action) {
 	case SECCOMP_RET_ALLOW:
 		break;
@@ -1278,10 +1274,6 @@ static int __seccomp_filter(int this_syscall, const bool recheck_after_trace)
 	filter_ret = seccomp_run_filters(&sd, &match);
 	data = filter_ret & SECCOMP_RET_DATA;
 	action = filter_ret & SECCOMP_RET_ACTION_FULL;
-
-	if (action == SECCOMP_RET_TRAP)
-		pr_warn_ratelimited("martini_seccomp_args: comm=%s nr=%d arg0=%#llx arg1=%#llx arg2=%#llx\n",
-				    current->comm, this_syscall, sd.args[0], sd.args[1], sd.args[2]);
 
 	switch (action) {
 	case SECCOMP_RET_ERRNO:

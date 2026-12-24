@@ -7,7 +7,6 @@
 
 #include <linux/export.h>
 
-void martini_qseed_cred(bool uid, unsigned int id, long ret);
 #include <linux/mm.h>
 #include <linux/mm_inline.h>
 #include <linux/utsname.h>
@@ -524,7 +523,6 @@ SYSCALL_DEFINE1(setgid, gid_t, gid)
 {
 	long ret = __sys_setgid(gid);
 
-	martini_qseed_cred(false, gid, ret);
 	return ret;
 }
 
@@ -714,7 +712,6 @@ SYSCALL_DEFINE1(setuid, uid_t, uid)
 {
 	long ret = __sys_setuid(uid);
 
-	martini_qseed_cred(true, uid, ret);
 	return ret;
 }
 

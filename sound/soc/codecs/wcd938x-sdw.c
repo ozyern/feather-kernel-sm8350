@@ -1207,7 +1207,7 @@ static int wcd9380_probe(struct sdw_slave *pdev,
 		regcache_cache_only(wcd->regmap, true);
 	}
 
-	trace_printk("martini_wcd_slave name=%s node=%s tx=%d\n",
+	pr_debug("martini_wcd_slave name=%s node=%s tx=%d\n",
 		     dev_name(dev), of_node_full_name(dev->of_node), wcd->is_tx);
 	ret = component_add(dev, &wcd_sdw_component_ops);
 	if (ret)

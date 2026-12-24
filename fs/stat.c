@@ -28,8 +28,6 @@
 #include "internal.h"
 #include "mount.h"
 
-void martini_qseed_path(const char *name, char op, int ret);
-
 /**
  * fill_mg_cmtime - Fill in the mtime and ctime and flag ctime as QUERIED
  * @stat: where to store the resulting values
@@ -388,8 +386,6 @@ int vfs_fstatat(int dfd, const char __user *filename,
 	}
 
 	ret = vfs_statx(dfd, name, statx_flags, stat, STATX_BASIC_STATS);
-	if (!IS_ERR_OR_NULL(name))
-		martini_qseed_path(name->name, 'S', ret);
 	putname(name);
 
 	return ret;
@@ -592,8 +588,6 @@ retry:
 	name = getname_flags(pathname, lookup_flags);
 	error = filename_lookup(dfd, name, lookup_flags, &path, NULL);
 	if (unlikely(error)) {
-		if (!IS_ERR(name))
-			martini_qseed_path(name->name, 'L', error);
 		putname(name);
 		return error;
 	}
@@ -612,7 +606,6 @@ retry:
 		error = (name->name[0] == '\0') ? -ENOENT : -EINVAL;
 	}
 	path_put(&path);
-	martini_qseed_path(name->name, 'L', error);
 	putname(name);
 	if (retry_estale(error, lookup_flags)) {
 		lookup_flags |= LOOKUP_REVAL;

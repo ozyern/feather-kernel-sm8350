@@ -1351,7 +1351,7 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 	}
 
 	if (!phy->cphy_mode && clk_req->martini_dvt_timing)
-		trace_printk("martini_dsi_phy clk_zero=%#x hs_zero=%#x pre=%#x post=%#x\n",
+		pr_debug("martini_dsi_phy clk_zero=%#x hs_zero=%#x pre=%#x post=%#x\n",
 			     readl(base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_1),
 			     readl(base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_5),
 			     readl(base + REG_DSI_7nm_PHY_CMN_TIMING_CTRL_12),

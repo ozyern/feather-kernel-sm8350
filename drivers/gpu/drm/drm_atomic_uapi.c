@@ -1817,7 +1817,7 @@ out:
 		static atomic_t trace_budget = ATOMIC_INIT(96);
 
 		if (atomic_dec_if_positive(&trace_budget) >= 0)
-			trace_printk("martini_drm_ioctl flags=%#x objects=%u ret=%d\n",
+			pr_debug("martini_drm_ioctl flags=%#x objects=%u ret=%d\n",
 				     arg->flags, arg->count_objs, ret);
 	}
 	complete_signaling(dev, state, fence_state, num_fences, !ret);

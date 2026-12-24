@@ -496,7 +496,7 @@ static void dpu_kms_complete_commit(struct msm_kms *kms, unsigned crtc_mask)
 
 				ret = dpu_encoder_wait_for_tx_complete(encoder);
 				if (msm_dsi_martini_frame_pending(encoder)) {
-					trace_printk("martini_panel_first_frame crtc=%u ret=%d\n",
+					pr_debug("martini_panel_first_frame crtc=%u ret=%d\n",
 						     crtc->base.id, ret);
 					if (!ret)
 						msm_dsi_martini_frame_done(encoder);

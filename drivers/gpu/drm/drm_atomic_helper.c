@@ -1852,7 +1852,7 @@ int drm_atomic_helper_wait_for_fences(struct drm_device *dev,
 		 * timer expires, make the wait interruptible.
 		 */
 		if (!strcmp(dev->driver->name, "msm_drm"))
-			trace_printk("martini_drm_acquire plane=%u driver=%s context=%llu seqno=%llu signaled=%d\n",
+			pr_debug("martini_drm_acquire plane=%u driver=%s context=%llu seqno=%llu signaled=%d\n",
 				     plane->base.id,
 				     new_plane_state->fence->ops->get_driver_name(new_plane_state->fence),
 				     new_plane_state->fence->context, new_plane_state->fence->seqno,
@@ -2061,11 +2061,11 @@ static void commit_tail(struct drm_atomic_state *state)
 	drm_atomic_helper_wait_for_fences(dev, state, false);
 
 	if (!strcmp(dev->driver->name, "msm_drm"))
-		trace_printk("martini_drm_acquire_complete\n");
+		pr_debug("martini_drm_acquire_complete\n");
 	drm_atomic_helper_wait_for_dependencies(state);
 
 	if (!strcmp(dev->driver->name, "msm_drm"))
-		trace_printk("martini_drm_dependencies_complete\n");
+		pr_debug("martini_drm_dependencies_complete\n");
 
 	/*
 	 * We cannot safely access new_crtc_state after
@@ -2416,7 +2416,7 @@ static int martini_sde_wait_flip(struct drm_crtc_commit *commit, bool wait_pendi
 	/* Allow about three frames at 60 Hz before returning a busy error. */
 	ret = wait_for_completion_interruptible_timeout(&commit->flip_done,
 							msecs_to_jiffies(50));
-	trace_printk("martini_sde_wait_flip crtc=%u result=%ld\n",
+	pr_debug("martini_sde_wait_flip crtc=%u result=%ld\n",
 		     commit->crtc ? commit->crtc->base.id : 0, ret);
 	if (ret < 0)
 		return ret;
@@ -2447,7 +2447,7 @@ static int stall_checks(struct drm_crtc *crtc, bool nonblock)
 					       crtc->base.id, crtc->name);
 
 				if (!strcmp(crtc->dev->driver->name, "msm_drm"))
-					trace_printk("martini_drm_busy crtc=%u\n", crtc->base.id);
+					pr_debug("martini_drm_busy crtc=%u\n", crtc->base.id);
 				return -EBUSY;
 			}
 		} else if (i == 1) {

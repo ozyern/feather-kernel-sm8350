@@ -28,7 +28,6 @@
 #include <asm/ioctls.h>
 #include <scsi/sg.h>
 
-void martini_qseed_sg(char stage, int ret);
 
 /* So that the fiemap access checks can't overflow on 32 bit machines. */
 #define FIEMAP_MAX_EXTENTS	(UINT_MAX / sizeof(struct fiemap_extent))
@@ -588,26 +587,21 @@ SYSCALL_DEFINE3(ioctl, unsigned int, fd, unsigned int, cmd, unsigned long, arg)
 	CLASS(fd, f)(fd);
 	int error;
 
-	char stage = 'F';
 
 	if (fd_empty(f)) {
 		error = -EBADF;
 		goto out;
 	}
 
-	stage = 'S';
 	error = security_file_ioctl(fd_file(f), cmd, arg);
 	if (error)
 		goto out;
-	stage = 'D';
 
 	error = do_vfs_ioctl(fd_file(f), fd, cmd, arg);
 	if (error == -ENOIOCTLCMD)
 		error = vfs_ioctl(fd_file(f), cmd, arg);
 
 out:
-	if (cmd == SG_IO)
-		martini_qseed_sg(stage, error);
 	return error;
 }
 

@@ -470,7 +470,7 @@ static irqreturn_t arm_smmu_context_fault(int irq, void *dev)
 		return IRQ_NONE;
 
 	if (atomic_dec_if_positive(&trace_budget) >= 0)
-		trace_printk("martini_smmu_fault device=%s irq=%d bank=%d sid=%#x iova=%#lx fsr=%#x fsynr=%#x\n",
+		pr_debug("martini_smmu_fault device=%s irq=%d bank=%d sid=%#x iova=%#lx fsr=%#x fsynr=%#x\n",
 			     dev_name(smmu->dev), irq, idx, cfi.cbfrsynra,
 			     cfi.iova, cfi.fsr, cfi.fsynr);
 

@@ -936,7 +936,7 @@ static int geni_i2c_probe(struct platform_device *pdev)
 		if (ret)
 			goto err_resources;
 
-		trace_printk("martini_geni_bus device=%s mode=gpi\n", dev_name(dev));
+		pr_debug("martini_geni_bus device=%s mode=gpi\n", dev_name(dev));
 	} else {
 		gi2c->gpi_mode = false;
 		tx_depth = geni_se_get_tx_fifo_depth(&gi2c->se);
@@ -956,7 +956,7 @@ static int geni_i2c_probe(struct platform_device *pdev)
 		geni_se_config_packing(&gi2c->se, BITS_PER_BYTE,
 				       PACKING_BYTES_PW, true, true, true);
 
-		trace_printk("martini_geni_bus device=%s mode=fifo depth=%u\n",
+		pr_debug("martini_geni_bus device=%s mode=fifo depth=%u\n",
 			     dev_name(dev), tx_depth);
 	}
 

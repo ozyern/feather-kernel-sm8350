@@ -3348,7 +3348,7 @@ static int wcd938x_bind(struct device *dev)
 	struct wcd938x_priv *wcd938x = dev_get_drvdata(dev);
 	int ret;
 
-	trace_printk("martini_wcd_bind rx=%s tx=%s\n",
+	pr_debug("martini_wcd_bind rx=%s tx=%s\n",
 		     of_node_full_name(wcd938x->rxnode), of_node_full_name(wcd938x->txnode));
 	ret = component_bind_all(dev, wcd938x);
 	if (ret) {
@@ -3419,7 +3419,7 @@ static int wcd938x_bind(struct device *dev)
 
 	ret = snd_soc_register_component(dev, &soc_codec_dev_wcd938x,
 					 wcd938x_dais, ARRAY_SIZE(wcd938x_dais));
-	trace_printk("martini_wcd_register ret=%d\n", ret);
+	pr_debug("martini_wcd_register ret=%d\n", ret);
 	if (ret) {
 		dev_err(dev, "%s: Codec registration failed\n",
 				__func__);
@@ -3439,7 +3439,7 @@ err_put_txdev:
 err_put_rxdev:
 	put_device(wcd938x->rxdev);
 err_unbind:
-	trace_printk("martini_wcd_bind_failed ret=%d\n", ret);
+	pr_debug("martini_wcd_bind_failed ret=%d\n", ret);
 	component_unbind_all(dev, wcd938x);
 
 	return ret;
