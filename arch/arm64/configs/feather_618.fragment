@@ -1,5 +1,5 @@
 # Feather bring-up options on top of martini_defconfig
-CONFIG_LOCALVERSION="-Feather"
+CONFIG_LOCALVERSION="-feather"
 # Rust is needed for ashmem, which Android 17 cannot boot without. Symbol
 # versions would need DWARF and only matter to modules built elsewhere.
 CONFIG_RUST=y

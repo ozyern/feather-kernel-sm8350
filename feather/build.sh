@@ -19,7 +19,8 @@ done
 python3 -I "$K/tools/sm8350/gen_fdt_table.py" --out "$O/fdt/table.inc" "${dtbs[@]}"
 cmp -s "$O/fdt/table.inc" "$TABLE" || cp "$O/fdt/table.inc" "$TABLE"
 
-M=(make -s -C "$K" ARCH=arm64 LLVM=1 O="$O")
+# An empty LOCALVERSION keeps the "+" of untagged commits out of the name.
+M=(make -s -C "$K" ARCH=arm64 LLVM=1 O="$O" LOCALVERSION=)
 frags=(martini_defconfig feather_618.fragment)
 [ "${FEATHER_BRINGUP:-0}" = 1 ] && frags+=(sm8350_bringup.fragment)
 (cd "$K/arch/arm64/configs" && cat "${frags[@]}") > "$O/fdt/config"
